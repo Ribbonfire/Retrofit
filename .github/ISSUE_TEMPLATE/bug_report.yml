@@ -1,0 +1,31 @@
+name: Bug report
+description: Something in Retrofit does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Retrofit's version from its line in the main menu, above the game's own version.
+      placeholder: Retrofit 1.0.0, Scrap Mechanic 1.1.0.917
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag in retrofit.log and retrofit.prev.log from Release\DLLModules\Retrofit in the game folder.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Other DLL mods and the Workshop mods in that world, if any.
