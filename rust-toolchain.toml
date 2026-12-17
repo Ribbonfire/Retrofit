@@ -1,0 +1,4 @@
+[toolchain]
+# The game is an MSVC x64 binary, so the MSVC host is pinned here rather than left to the default host toolchain,
+# which may be -gnu.
+channel = "stable-x86_64-pc-windows-msvc"

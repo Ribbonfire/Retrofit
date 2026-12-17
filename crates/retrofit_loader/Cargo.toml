@@ -1,0 +1,24 @@
+# The loader: `DLLModules\retrofit.dll`, the file SM-DLL-Injector loads. It starts the version of the core that
+# `Retrofit\slots.txt` names, and only the setup ever replaces it.
+[package]
+name = "retrofit_loader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "retrofit"
+crate-type = ["cdylib"]
+
+[dependencies]
+retrofit_update.workspace = true
+windows-sys.workspace = true
+
+[dev-dependencies]
+retrofit_testfolder.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+# Developer tasks, run as `cargo xtask deploy|package|installer|workshop|tester|keygen|reference` (the alias is in
+# .cargo/config.toml).
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+# The DEV key's signing (keys.rs); its signing key wipes itself when dropped.
+ed25519-dalek = { workspace = true, features = ["zeroize"] }
+retrofit_installer.workspace = true
+retrofit_update.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Security_Cryptography"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+retrofit_testfolder.workspace = true
+
+[lints]
+workspace = true

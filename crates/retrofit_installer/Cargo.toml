@@ -1,0 +1,42 @@
+# The one-click installer. The library holds the logic and finds the game for `cargo xtask deploy` too; the bin is
+# the window a player runs.
+[package]
+name = "retrofit_installer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "retrofit-setup"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+retrofit_update.workspace = true
+windows-sys = { workspace = true, features = [
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Shutdown",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+retrofit_testfolder.workspace = true
+
+[lints]
+workspace = true

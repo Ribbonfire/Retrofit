@@ -1,0 +1,37 @@
+# What the loader, the core, the setup and xtask agree on: where Retrofit's versions live, slots.txt and its rules,
+# the call from the loader into the core, the update manifest and the signatures, the Workshop item and its access
+# list, the test build's notice and tester binding, taking over a VSRCore install, and SHA-256. No network code: the
+# loader links this too.
+[package]
+name = "retrofit_update"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Builds bound to the closed DEV Workshop item: manifests and the tester binding are checked under the DEV key
+# (verify.rs). Its public half is keys/dev.pub; the private half is kept out of the repository.
+dev-key = ["test-build"]
+# The local update feed and the tests, never shipped: checked under a test key whose private half is public.
+test-key = ["test-build"]
+# Every build that is not a release. Such a build is marked as one in the setup, in a notice beside the settings and
+# in the main menu (test_build.rs). Either key implies it.
+test-build = []
+
+[[bin]]
+# Signs a manifest under the public test key, for the local update feed.
+name = "retrofit_test_sign"
+required-features = ["test-key"]
+
+[dependencies]
+ed25519-dalek.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Security_Cryptography"] }
+
+[dev-dependencies]
+retrofit_testfolder.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+{
+  "lodList": [
+    {
+      "includes": [
+        "POSITION",
+        "UV0",
+        "NORMAL",
+        "TANGENTS",
+        "BLEND_INDICES",
+        "BLEND_WEIGHTS"
+      ],
+      "maxViewDistance": 1000.0,
+      "mesh": "$GAME_DATA/Character/Char_Classic/Char_classic_female/char_classic_female_backpack_geo.dae",
+      "subMeshList": [
+        {
+          "color": "ffffff",
+          "material": "DifAsgNor",
+          "textureList": [
+            "$CONTENT_5e3b9c1a-7d24-4f86-a0b5-c2e8f4d61973/example_backpack_dif.tga",
+            "$GAME_DATA/Character/Textures/Gear/char_male_backpack01_asg.tga",
+            "$GAME_DATA/Character/Textures/Gear/char_male_backpack01_nor.tga"
+          ]
+        }
+      ]
+    }
+  ]
+}

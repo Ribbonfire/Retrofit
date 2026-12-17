@@ -1,0 +1,52 @@
+[package]
+name = "retrofit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# The core, which the loader (retrofit_loader's retrofit.dll) loads from DLLModules\Retrofit\<version>\.
+name = "retrofit_core"
+crate-type = ["cdylib"]
+
+[features]
+# A test build only, never packaged: Retrofit faults on purpose at the first solveMLCP call, so the crash marker can be
+# checked in the game (crash/forced.rs).
+forced-fault = []
+# Builds bound to the closed DEV Workshop item: manifests and the tester binding are checked under the DEV key
+# (retrofit_update's verify.rs).
+dev-key = ["retrofit_update/dev-key"]
+# The local update feed and the tests, never shipped: manifests under a test key whose private half is public.
+test-key = ["retrofit_update/test-key"]
+# A test build only, never packaged: the updater asks http://127.0.0.1:8765/ (update.rs), under the test key.
+local-feed = ["test-key"]
+
+[dependencies]
+retrofit_mlcp.workspace = true
+retrofit_skins.workspace = true
+retrofit_ugc.workspace = true
+retrofit_update.workspace = true
+# WinHTTP for the constants and types only: Retrofit loads winhttp.dll itself (src/http.rs).
+# WinTrust and the CryptoAPI the same way: types only, the DLLs are loaded on use (authenticode.rs).
+windows-sys = { workspace = true, features = [
+    "Win32_Globalization",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_Cryptography",
+    "Win32_Security_WinTrust",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+retrofit_testfolder.workspace = true
+# The fake Steam, for testing the Workshop reading service.
+retrofit_ugc = { workspace = true, features = ["fake"] }
+iced-x86.workspace = true
+
+[lints]
+workspace = true

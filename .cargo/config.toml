@@ -1,0 +1,11 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[alias]
+xtask = "run --package xtask --"
+
+# Baseline x86-64 on purpose, no target-cpu=native: the DLLs run on players' CPUs, and the AVX2/FMA kernels opt in
+# through #[target_feature] behind a runtime check. /PDBALTPATH keeps the build machine's absolute paths out of the
+# binaries.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/PDBALTPATH:%_PDB%"]

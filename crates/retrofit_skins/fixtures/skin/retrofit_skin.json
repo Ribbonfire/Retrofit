@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "pieces": [
+    {
+      "slot": "backpack",
+      "name": "Example backpack",
+      "names": {
+        "German": "Beispielrucksack"
+      },
+      "female": "example_backpack.rend",
+      "male": "example_backpack.rend",
+      "icon": "icons/example_backpack.png",
+      "template": "char_shared_outfit_default_backpack.rend"
+    }
+  ]
+}

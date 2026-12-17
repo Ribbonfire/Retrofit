@@ -1,0 +1,60 @@
+[workspace]
+resolver = "3"
+members = ["crates/retrofit_installer", "crates/retrofit_loader", "crates/retrofit_mlcp", "crates/retrofit_modfiles", "crates/retrofit_skins", "crates/retrofit_testfolder", "crates/retrofit_ugc", "crates/retrofit_update", "crates/retrofit", "tools/retrofit_gate", "xtask"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Ribbonfire/Retrofit"
+# The first release with slice::as_chunks.
+rust-version = "1.88"
+publish = false
+
+[workspace.dependencies]
+retrofit_installer = { path = "crates/retrofit_installer" }
+retrofit_mlcp = { path = "crates/retrofit_mlcp" }
+retrofit_modfiles = { path = "crates/retrofit_modfiles" }
+retrofit_skins = { path = "crates/retrofit_skins" }
+retrofit_testfolder = { path = "crates/retrofit_testfolder" }
+retrofit_ugc = { path = "crates/retrofit_ugc" }
+retrofit_update = { path = "crates/retrofit_update" }
+anyhow = "1.0.104"
+# Ed25519 for the update manifest and the tester binding (retrofit_update verify.rs): verification only in the DLLs,
+# signing in xtask. No default features: no precomputed tables, and zeroize only in xtask, the one place that holds a
+# secret.
+ed25519-dalek = { version = "3.0.0", default-features = false }
+# Wipes the DEV key's private half and its hex from xtask's memory once used (xtask keys.rs).
+zeroize = "1.9.1"
+# The reference generator's decoder (discover/generate.rs), in tests only: the DLL decodes nothing.
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info"] }
+windows-sys = { version = "0.61.2", features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+debug = "line-tables-only"

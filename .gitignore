@@ -1,0 +1,4 @@
+/target
+/dist
+# Third-party release files the setup embeds, put here by hand and checked by digest (xtask/src/installer.rs).
+/third_party

@@ -1,0 +1,15 @@
+[package]
+name = "retrofit_ugc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A fake Steam (`fake`) for crates that drive a reading in their own tests.
+fake = []
