@@ -89,7 +89,7 @@ before. RETRY UPDATE under MODS then tries the new one again.
 CHECKING THAT IT WORKS
 ----------------------
 At the main menu, above the game's own version, Retrofit adds a line
-such as "Retrofit 1.0.0. Physics speed-up: works". "Works in part"
+such as "Retrofit 1.0.1. Physics speed-up: works". "Works in part"
 comes in yellow, with the reason. No line at all: see TROUBLESHOOTING.
 
 

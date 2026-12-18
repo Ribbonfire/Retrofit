@@ -67,7 +67,8 @@ Workshop item, and so are [test builds](test-builds.md). The row says whether yo
 being downloaded, or whether the setup refuses the copy Steam has.
 
 Steam keeps the item beside the game's library, so the setup looks for it through the library's path. That works for
-a game moved out with a junction too.
+a game moved out with a junction too. Steam keeps that folder while any account on the PC is subscribed, so the setup
+also asks Steam whether the account logged in is. Running as administrator, it goes by the folder alone.
 
 When Retrofit is installed and Steam does not have the item, the setup offers "Subscribe on Steam". It opens the
 item's page in Steam and carries on by itself once Steam has it. "Skip for now" finishes with a reminder that Retrofit
@@ -84,5 +85,5 @@ The setup is not code-signed. On a new unsigned file Windows SmartScreen says "W
 To check that the file is the one that was built, compare its SHA-256 with the `.sha256` file published beside it:
 
 ```
-Get-FileHash .\Retrofit-1.0.0-setup.exe
+Get-FileHash .\Retrofit-1.0.1-setup.exe
 ```

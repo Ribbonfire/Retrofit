@@ -2,13 +2,15 @@
 //! a watch that runs while a page waits for the item. A build bound to no item shows none of this.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
 use retrofit_installer::game::Game;
 use retrofit_update::workshop::{self, Presence};
+
+use crate::steam_item::{self, Waiting};
 
 /// How often a waiting page looks for the item.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
@@ -49,14 +51,21 @@ impl ItemState {
 /// The item this build is bound to and its state in Steam for `game`, looked up through the library that lists the
 /// game. `None` for a build bound to no item.
 pub fn of(game: &Game) -> Option<Subscription> {
-    workshop::ITEM.map(|item| found(game, item))
+    workshop::ITEM.map(|item| found(game, item, steam_item::subscribed))
 }
 
-fn found(game: &Game, item: u64) -> Subscription {
-    Subscription {
-        item,
-        state: ItemState::of(&workshop::presence(&game.listed_release(), item)),
+// The item as its folder shows it, unless Steam, asked by `subscribed`, says the account is not subscribed: the folder
+// may be there for another account on this PC.
+fn found(
+    game: &Game,
+    item: u64,
+    subscribed: impl FnOnce(&Path, u64) -> Option<bool>,
+) -> Subscription {
+    let mut state = ItemState::of(&workshop::presence(&game.listed_release(), item));
+    if state.counts() && subscribed(&game.release(), item) == Some(false) {
+        state = ItemState::Absent;
     }
+    Subscription { item, state }
 }
 
 /// The item's page in the Steam client (Valve's Steam browser protocol: "Opens a Workshop/Greenlight submission").
@@ -77,19 +86,20 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// Watches for `item` for the game whose `Release` folder is `release`.
-    pub fn start(
-        release: PathBuf,
-        item: u64,
-        wake: impl Fn() + Send + 'static,
-    ) -> io::Result<Self> {
-        Self::every(LOOK_EVERY, release, item, wake)
+    /// Watches for `item` for `game`: its folder, then Steam's word that the account is subscribed.
+    pub fn start(game: &Game, item: u64, wake: impl Fn() + Send + 'static) -> io::Result<Self> {
+        let listed = game.listed_release();
+        // A page that waits although the folder is there waits because Steam said no.
+        let refused = ItemState::of(&workshop::presence(&listed, item)).counts();
+        let mut waiting = Waiting::new(game.release(), item, refused);
+        Self::every(LOOK_EVERY, listed, item, move || waiting.over(), wake)
     }
 
     fn every(
         interval: Duration,
         release: PathBuf,
         item: u64,
+        mut subscribed: impl FnMut() -> bool + Send + 'static,
         wake: impl Fn() + Send + 'static,
     ) -> io::Result<Self> {
         let (stop, stopped) = mpsc::channel();
@@ -98,7 +108,7 @@ impl Watch {
             .name("retrofit-watch".to_owned())
             .spawn(move || {
                 loop {
-                    if ItemState::of(&workshop::presence(&release, item)).counts() {
+                    if ItemState::of(&workshop::presence(&release, item)).counts() && subscribed() {
                         if seen.send(()).is_ok() {
                             wake();
                         }
@@ -121,6 +131,9 @@ impl Watch {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use retrofit_testfolder::TestFolder;
 
     use super::*;
@@ -188,7 +201,19 @@ mod tests {
         std::fs::create_dir_all(downloads).expect("a download folder");
 
         let game = Game::at(&junction).expect("the game through the junction");
-        assert_eq!(found(&game, ITEM).state, ItemState::Downloading);
+        assert_eq!(
+            found(&game, ITEM, |_, _| Some(true)).state,
+            ItemState::Downloading
+        );
+        // Without Steam's answer the folder counts; Steam's no outweighs it.
+        assert_eq!(
+            found(&game, ITEM, |_, _| None).state,
+            ItemState::Downloading
+        );
+        assert_eq!(
+            found(&game, ITEM, |_, _| Some(false)).state,
+            ItemState::Absent
+        );
     }
 
     #[test]
@@ -210,9 +235,17 @@ mod tests {
             .join("Release");
         std::fs::create_dir_all(&release).expect("a temp game folder");
         let (woken, wakes) = mpsc::channel();
-        let watch = Watch::every(Duration::from_millis(10), release, ITEM, move || {
-            let _ = woken.send(());
-        })
+        let says_yes = Arc::new(AtomicBool::new(false));
+        let steam = Arc::clone(&says_yes);
+        let watch = Watch::every(
+            Duration::from_millis(10),
+            release,
+            ITEM,
+            move || steam.load(Ordering::SeqCst),
+            move || {
+                let _ = woken.send(());
+            },
+        )
         .expect("watching");
 
         assert_eq!(
@@ -226,6 +259,12 @@ mod tests {
             .join("387990")
             .join(ITEM.to_string());
         std::fs::create_dir_all(downloads).expect("a download folder");
+        // The folder alone is not enough: Steam has not said yes.
+        assert_eq!(
+            wakes.recv_timeout(Duration::from_millis(100)),
+            Err(RecvTimeoutError::Timeout)
+        );
+        says_yes.store(true, Ordering::SeqCst);
         assert_eq!(wakes.recv_timeout(Duration::from_secs(10)), Ok(()));
         assert!(watch.found());
         assert!(!watch.found());
@@ -238,9 +277,15 @@ mod tests {
         let release = library.join("Release");
         std::fs::create_dir_all(&release).expect("a temp game folder");
         let (woken, wakes) = mpsc::channel::<()>();
-        let watch = Watch::every(Duration::from_millis(10), release, ITEM, move || {
-            let _ = woken.send(());
-        })
+        let watch = Watch::every(
+            Duration::from_millis(10),
+            release,
+            ITEM,
+            || true,
+            move || {
+                let _ = woken.send(());
+            },
+        )
         .expect("watching");
         assert_eq!(
             wakes.recv_timeout(Duration::from_millis(50)),

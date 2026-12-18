@@ -9,6 +9,7 @@ mod game_language;
 mod pages;
 mod payload;
 mod shell;
+mod steam_item;
 mod subscription;
 mod ui;
 mod window;
@@ -29,6 +30,8 @@ use windows_sys::Win32::UI::Controls::{
 };
 
 fn main() {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    steam_item::answer_if_asked(&args);
     let controls = INITCOMMONCONTROLSEX {
         dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
         dwICC: ICC_PROGRESS_CLASS,
@@ -44,7 +47,6 @@ fn main() {
         );
         InitCommonControlsEx(&controls);
     }
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let Some(game) = game_argument(&args) else {
         shell::error_box(USAGE);
         return;

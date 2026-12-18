@@ -7,9 +7,8 @@
 //! The folder check alone lets two kinds of copy through: an empty folder where Steam puts downloads, and the item's
 //! files copied to where Steam keeps the item. Steam's own state catches both, but it cannot be read at the start: the
 //! core starts under the loader lock, before the game has started Steam. So the start trusts the folder, and Steam's
-//! "not subscribed" trips the kill switch in the running game. It takes three such answers 30 s apart
-//! (`NO_ANSWERS`, `ASK_AGAIN`), so the switch trips about a minute after the main menu, when the player may already
-//! be in a world.
+//! "not subscribed" trips the kill switch in the running game. It takes three such answers (`NO_ANSWERS`), so the
+//! switch trips a few seconds after the main menu, or about a minute after it while Steam lists no subscriptions.
 
 use std::path::Path;
 use std::thread;
@@ -31,11 +30,13 @@ pub const MENU_WAIT: Duration = Duration::from_secs(60);
 /// How long Steam may keep returning no Workshop interface after the first ask.
 pub const INTERFACE_WAIT: Duration = Duration::from_secs(30);
 pub const POLL: Duration = Duration::from_millis(250);
-/// The switch trips only after this many "not subscribed" answers in a row, `ASK_AGAIN` apart. That gives a Steam
-/// client the game started cold a minute to load its subscriptions: turning off a subscribed player is the worst
-/// outcome, while an unauthorized copy gains almost nothing from running a minute longer.
+/// The switch trips only after this many "not subscribed" answers in a row: turning off a subscribed player is the
+/// worst outcome.
 const NO_ANSWERS: usize = 3;
-const ASK_AGAIN: Duration = Duration::from_secs(30);
+/// The wait between them once Steam lists any subscription of the account, so its list is loaded.
+const ASK_AGAIN: Duration = Duration::from_secs(2);
+/// The wait while Steam lists none: a client the game started cold gets a minute to load them.
+const ASK_AGAIN_COLD: Duration = Duration::from_secs(30);
 
 /// What the start-up check found.
 #[derive(Debug, PartialEq, Eq)]
@@ -222,6 +223,7 @@ pub fn confirm(started: Instant, _pinned: &Pinned, binding: &Binding) -> bool {
             }
             let answer = ask_steam(
                 || steam::item_state(item),
+                steam::lists_subscriptions,
                 main_menu::has_run,
                 thread::sleep,
             );
@@ -267,10 +269,11 @@ pub fn wait_for_menu(ready: impl Fn() -> bool, sleep: &mut impl FnMut(Duration))
     }
 }
 
-// Waits for the main menu, then polls `state` until Steam answers. A "not subscribed" is asked again after
-// `ASK_AGAIN`, up to `NO_ANSWERS` times.
+// Waits for `ready`, at most `MENU_WAIT`, then asks `state` until Steam answers; a "not subscribed" is asked again
+// until `NO_ANSWERS` of them, soon when Steam `lists` subscriptions and after `ASK_AGAIN_COLD` when not. `sleep` waits.
 fn ask_steam(
     mut state: impl FnMut() -> Result<Option<u32>, String>,
+    lists: impl Fn() -> bool,
     ready: impl Fn() -> bool,
     mut sleep: impl FnMut(Duration),
 ) -> Answer {
@@ -296,7 +299,7 @@ fn ask_steam(
                 if said_no == NO_ANSWERS {
                     return Answer::NotSubscribed(bits);
                 }
-                sleep(ASK_AGAIN);
+                sleep(if lists() { ASK_AGAIN } else { ASK_AGAIN_COLD });
             }
         }
     }
@@ -559,6 +562,14 @@ mod tests {
     // Runs `ask_steam` over Steam's `answers` with the main menu already up; returns the answer, the sleeps and the
     // number of asks.
     fn asked(answers: Vec<Result<Option<u32>, String>>) -> (Answer, Vec<Duration>, usize) {
+        asked_of(true, answers)
+    }
+
+    // As `asked`, of a Steam that `lists` subscriptions or not.
+    fn asked_of(
+        lists: bool,
+        answers: Vec<Result<Option<u32>, String>>,
+    ) -> (Answer, Vec<Duration>, usize) {
         let mut answers = answers.into_iter();
         let mut asks = 0;
         let mut slept = Vec::new();
@@ -569,6 +580,7 @@ mod tests {
                     .next()
                     .expect("asked no more than the answers given")
             },
+            || lists,
             || true,
             |wait| slept.push(wait),
         );
@@ -628,6 +640,13 @@ mod tests {
     }
 
     #[test]
+    fn steam_that_lists_no_subscription_yet_gets_a_minute() {
+        let (answer, slept, _) = asked_of(false, vec![Ok(Some(0)); NO_ANSWERS]);
+        assert_eq!(answer, Answer::NotSubscribed(0));
+        assert_eq!(slept, [ASK_AGAIN_COLD; NO_ANSWERS - 1]);
+    }
+
+    #[test]
     fn not_subscribed_answers_followed_by_a_subscribed_one_trip_nothing() {
         // A Steam client the game started cold, still loading its subscriptions.
         let (answer, _, asks) = asked(vec![Ok(Some(0)), Ok(Some(0)), Ok(Some(1))]);
@@ -679,6 +698,7 @@ mod tests {
                     asked_after = Some(polls.get());
                     Ok(Some(1))
                 },
+                || true,
                 || menu_after.is_some_and(|after| polls.get() >= after),
                 |wait| {
                     assert_eq!(wait, POLL);

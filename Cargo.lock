@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "iced-x86",
  "retrofit_mlcp",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit_gate"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "retrofit_mlcp",
@@ -178,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit_installer"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "retrofit_testfolder",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit_loader"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "retrofit_testfolder",
  "retrofit_update",
@@ -197,18 +197,18 @@ dependencies = [
 
 [[package]]
 name = "retrofit_mlcp"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "retrofit_modfiles"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "retrofit_testfolder",
 ]
 
 [[package]]
 name = "retrofit_skins"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "retrofit_modfiles",
  "retrofit_testfolder",
@@ -216,15 +216,15 @@ dependencies = [
 
 [[package]]
 name = "retrofit_testfolder"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "retrofit_ugc"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "retrofit_update"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "ed25519-dalek",
  "retrofit_testfolder",
@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "ed25519-dalek",

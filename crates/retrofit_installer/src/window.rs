@@ -83,7 +83,7 @@ impl Window {
             && let (Some(game), Some(item)) = (&self.game, self.item)
         {
             // Without the thread, the page still offers to continue without the item.
-            self.watch = Watch::start(game.listed_release(), item, move || waker.wake()).ok();
+            self.watch = Watch::start(game, item, move || waker.wake()).ok();
         }
     }
 
@@ -154,8 +154,8 @@ impl Controller {
             let page = window
                 .game
                 .as_ref()
-                .and_then(subscription::of)
                 .filter(|_| !waiting)
+                .and_then(subscription::of)
                 .map(|found| pages::subscribe(window.payload.version, found, &[], window.elevated));
             (window.item_page(), page)
         };

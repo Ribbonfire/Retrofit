@@ -410,7 +410,8 @@ and the log says so. That does not happen when another version ran in between.
 A build bound to a Workshop item starts from the item's folder, because the game has not started Steam yet when
 Retrofit starts. Once the main menu is up, Retrofit asks Steam whether you are subscribed.
 
-If Steam says no three times, half a minute apart, Retrofit steps back for the rest of the session. Every speed-up
+If Steam says no three times, two seconds apart, Retrofit steps back for the rest of the session. While Steam has not
+listed any of your subscriptions yet, it waits half a minute between them instead. Every speed-up
 gives way to the game's own, Keep Advanced gives the level back to the game, and community skins, the Backpack "None"
 tile and the editor changes go. The main menu shows the "not subscribed" notice. If Steam does not answer, Retrofit
 keeps running. The log says when Steam answered and what.
@@ -441,7 +442,7 @@ version.
 ### The main menu line
 
 At the main menu Retrofit puts its own line just above the game's version line at the foot of the screen. It uses the
-same small white text and the game's language: "Retrofit 1.0.0. Physics speed-up: works".
+same small white text and the game's language: "Retrofit 1.0.1. Physics speed-up: works".
 
 "works in part" shows in yellow, with the reason, while some speed-ups run but Retrofit's solver does not. The reasons
 are a CPU without AVX2/FMA3, a game version Retrofit does not know, another mod in its place, an error of its own, or

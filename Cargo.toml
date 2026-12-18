@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/retrofit_installer", "crates/retrofit_loader", "crates/retrofit_mlcp", "crates/retrofit_modfiles", "crates/retrofit_skins", "crates/retrofit_testfolder", "crates/retrofit_ugc", "crates/retrofit_update", "crates/retrofit", "tools/retrofit_gate", "xtask"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Ribbonfire/Retrofit"

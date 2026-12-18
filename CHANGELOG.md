@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 - 2026-12-18
+
+### Fixed
+- On a PC with several Steam accounts the setup could call Retrofit's Workshop item subscribed when only another
+  account was. It now asks Steam about the account you are logged in with, and offers to subscribe if you are not.
+- Without a subscription Retrofit kept running for over a minute before it turned itself off. Now it takes a few
+  seconds after the main menu appears.
+
 ## 1.0.0 - 2026-12-18
 
 First public release.

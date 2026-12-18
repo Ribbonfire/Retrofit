@@ -46,6 +46,7 @@ const VALVE: &str = "Valve Corp.";
 /// Accessor of the UGC interface; version 016 answers through the game's own DLL.
 const UGC: &CStr = c"SteamAPI_SteamUGC_v016";
 const GET_ITEM_STATE: &CStr = c"SteamAPI_ISteamUGC_GetItemState";
+const SUBSCRIBED_COUNT: &CStr = c"SteamAPI_ISteamUGC_GetNumSubscribedItems";
 const DOWNLOAD_ITEM: &CStr = c"SteamAPI_ISteamUGC_DownloadItem";
 const DOWNLOAD_INFO: &CStr = c"SteamAPI_ISteamUGC_GetItemDownloadInfo";
 const SUSPEND_DOWNLOADS: &CStr = c"SteamAPI_ISteamUGC_SuspendDownloads";
@@ -65,6 +66,7 @@ pub const COMING: u32 = 8 | DOWNLOADING;
 /// A `SteamAPI_Steam*_vNNN` accessor; returns the interface, or null before Steam is up.
 type InterfaceFn = unsafe extern "C" fn() -> *mut c_void;
 type GetItemStateFn = unsafe extern "C" fn(ugc: *mut c_void, item: u64) -> u32;
+type SubscribedCountFn = unsafe extern "C" fn(ugc: *mut c_void) -> u32;
 type DownloadItemFn =
     unsafe extern "C" fn(ugc: *mut c_void, item: u64, high_priority: bool) -> bool;
 type DownloadInfoFn =
@@ -185,6 +187,21 @@ pub fn item_state(item: u64) -> Result<Option<u32>, String> {
     let api = Api::find()?;
     // SAFETY: a live interface from its own accessor and a plain item id.
     Ok(api.with_interface(|interface| unsafe { (api.state)(interface, item) }))
+}
+
+/// Whether Steam lists any subscription of this account in the game: it has loaded them, so an item it calls not
+/// subscribed is not.
+pub fn lists_subscriptions() -> bool {
+    let (Ok(api), Ok(dll)) = (Api::find(), loaded()) else {
+        return false;
+    };
+    // SAFETY: the export's signature in SDK 1.53's steam_api_flat.h.
+    let Ok(count) = (unsafe { module::export::<SubscribedCountFn>(dll, SUBSCRIBED_COUNT) }) else {
+        return false;
+    };
+    // SAFETY: a live interface from its own accessor.
+    api.with_interface(|interface| unsafe { count(interface) })
+        .is_some_and(|count| count > 0)
 }
 
 /// Asks Steam to bring the Workshop item `item` up to date, at normal priority. Refused unless the player is
@@ -313,6 +330,7 @@ mod tests {
         assert!(!downloads_stopped());
         release_thread_memory();
         assert_eq!(item_state(7), Err(not_loaded.clone()));
+        assert!(!lists_subscriptions());
         assert_eq!(local_steam_id(), Err(not_loaded.clone()));
         assert_eq!(genuine(), Err(not_loaded));
     }
