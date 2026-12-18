@@ -45,7 +45,24 @@ struct Build {
     calls: [u32; 2],
 }
 
-const BUILDS: [Build; 2] = [
+const BUILDS: [Build; 3] = [
+    // Beta 3.75, commit f36890b: beta 3.5's code 0x20 bytes further on, both calls included.
+    Build {
+        name: "beta 3.75 (f36890b)",
+        signature: Codeview {
+            guid: [
+                0x6e, 0xf0, 0xb3, 0x17, 0x12, 0x0c, 0xcb, 0x4e, 0xbe, 0xea, 0x89, 0xdb, 0xed, 0xd8,
+                0x29, 0xba,
+            ],
+            age: 430,
+        },
+        activate: 0x0050_bc00,
+        entry: [
+            0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55,
+            0x41, 0x56,
+        ],
+        calls: [0x0069_076e, 0x0069_6a52],
+    },
     // Beta 3.5, commit 0c3c87d: ActivateContents has beta 3's size and entry, and both calls sit in the same lambdas of
     // SceneMirror::Update, each dividing by 0x90 and passing the span by pointer.
     Build {

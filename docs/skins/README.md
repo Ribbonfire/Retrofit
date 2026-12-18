@@ -24,7 +24,7 @@ smaller your item, the sooner they see it.
 
 Subscribing during a session takes effect at the next start of the game, as with other Workshop content.
 
-Under SM RTX, pieces show only with the builds Retrofit was checked against, Beta 3 and Beta 3.5. Under any other
+Under SM RTX, pieces show only with the builds Retrofit was checked against, Beta 3, 3.5 and 3.75. Under any other
 build the pieces are missing, and a character wearing them shows a floating head.
 
 ## The item folder

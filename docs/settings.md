@@ -194,7 +194,7 @@ the grid as the game ships it.
 
 ### Skins under SM RTX
 
-Under SM RTX, pieces show only with the builds Retrofit was checked against: Beta 3 and Beta 3.5, known by the PDB
+Under SM RTX, pieces show only with the builds Retrofit was checked against: Beta 3, 3.5 and 3.75, known by the PDB
 signature of their `dxgi.dll`. With those, a skin new to the disk appears the next time you enter a world.
 
 Under any other build the pieces are missing and the character shows a floating head. Other players' skins are not
