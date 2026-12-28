@@ -85,5 +85,5 @@ The setup is not code-signed. On a new unsigned file Windows SmartScreen says "W
 To check that the file is the one that was built, compare its SHA-256 with the `.sha256` file published beside it:
 
 ```
-Get-FileHash .\Retrofit-1.0.1-setup.exe
+Get-FileHash .\Retrofit-1.1.0-setup.exe
 ```

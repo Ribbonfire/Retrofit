@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 - 2026-12-28
+
+Big creations, by Kop4eny. They behave the same as before and lag less:
+
+- Floating and sinking creations, large ships most of all.
+- Drawing: finding the parts in view, texture streaming, lamps.
+- Machines with many sensors or creative thrusters.
+- Pointing the lift or the weld tool at a big creation, and carrying it on the lift.
+- Putting a big machine on the lift. The game could freeze for several seconds there.
+- Adding or removing a single block.
+- Joints and contacts on the Simple physics levels, and on Smart when a creation has very many contacts.
+
+There are sixteen changes, `impulse_queue` to `row_solve`, and each can be switched off in `retrofit.ini`. An update
+keeps your old file, which doesn't have these lines yet: add the one you need, for example `lift_aim=off`. The Physics
+speed-up switch turns them all off along with the rest.
+
 ## 1.0.1 - 2026-12-18
 
 ### Fixed

@@ -10,8 +10,8 @@ Retrofit replaces the game's physics solver with an exact one of its
 own, so creations behave as before, only faster: with a heavy creation
 about 2.5 times on Advanced and 2.2 times on Advanced (Fast). It also
 turns on LuaJIT's compiler for the game's scripts, as SM-EnableJIT
-does. In multiplayer the host computes the physics, so the host gains
-the most.
+does. In multiplayer every player's game computes the world, so
+Retrofit speeds up whoever has it, host or guest.
 
 The MODS button in the main menu switches Retrofit's three parts on
 and off: Optimization, Outfit, and Maps and Editors.
@@ -89,7 +89,7 @@ before. RETRY UPDATE under MODS then tries the new one again.
 CHECKING THAT IT WORKS
 ----------------------
 At the main menu, above the game's own version, Retrofit adds a line
-such as "Retrofit 1.0.1. Physics speed-up: works". "Works in part"
+such as "Retrofit 1.1.0. Physics speed-up: works". "Works in part"
 comes in yellow, with the reason. No line at all: see TROUBLESHOOTING.
 
 
@@ -176,6 +176,7 @@ CREDITS
   luaopen_jit on every new Lua state turns the JIT on, and
   SM-EnableJIT made it a mod. Retrofit does the same in its own code.
 - SM-DLL-Injector by QuestionableM loads DLL mods into the game.
+- Kop4eny wrote the speed-ups for big creations.
 - FastPhysics by drake1ch showed that the game's solver can be
   replaced safely. Retrofit's solver and code are its own.
 - Evge_шик helped with Retrofit's video:

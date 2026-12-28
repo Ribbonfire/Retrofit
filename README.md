@@ -17,6 +17,7 @@ It also:
 
 - lets resting creations fall asleep
 - makes water cheaper
+- makes big creations cheaper to draw, float, weld and lift
 - turns on LuaJIT's compiler for the game's scripts
 - can keep Physics Quality at Advanced instead of letting the game drop it
 
@@ -136,14 +137,16 @@ Signed test builds for a single tester are described in [docs/test-builds.md](do
 rebuilds the game's matrix from each capture and reports how many match bit for bit (exit 0 if all do, 1 if not,
 2 on bad input). `cargo test` runs the same check on the capture in `tools/retrofit_gate/fixtures/`.
 
-Two more ignored tests need files from outside the repository:
+The other ignored tests need the game's own files or recordings:
 
 ```
+RETROFIT_GAME_DIR="<game>" cargo test -p retrofit -- --ignored mods_menu:: lift_aim::
+RETROFIT_SMRTX_DLL="<game>\Release\dxgi.dll" cargo test -p retrofit smrtx -- --ignored
 RETROFIT_LUA51="<game>\Release\lua51.dll" cargo test -p retrofit hooks::optimization::lua_jit:: -- --ignored
 RETROFIT_PISTON_TRACES="<run 1>\pistons.bin;<run 2>\pistons.bin" cargo test -p retrofit recorded_piston_traces -- --ignored
 ```
 
-The second replays recorded piston traces (24-byte records) through the motor hold and expects every decision
+The last one replays recorded piston traces (24-byte records) through the motor hold and expects every decision
 to match the recording.
 
 ## Repository layout
@@ -168,6 +171,7 @@ to match the recording.
 - Nothing Mod and Comeone (_uchstalker_) found that calling `luaopen_jit` on every new Lua state turns the JIT on,
   and SM-EnableJIT made it a mod. Retrofit does the same in its own code.
 - [SM-DLL-Injector](https://github.com/QuestionableM/SM-DLL-Injector) by QuestionableM loads DLL mods into the game.
+- Kop4eny wrote the speed-ups for big creations that came with 1.1.0.
 - FastPhysics by drake1ch showed that the game's solver can be replaced safely. Retrofit's solver and code are its own.
 
 Thanks to Evge_шик ([YouTube](https://www.youtube.com/@ugashennniy)) for help with Retrofit's video.
