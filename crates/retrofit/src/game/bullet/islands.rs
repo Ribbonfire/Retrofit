@@ -7,6 +7,7 @@
 
 use std::ffi::c_void;
 use std::mem::offset_of;
+use std::slice;
 
 use super::AlignedArray;
 
@@ -32,11 +33,20 @@ pub struct CollisionObject {
     user_pointer: *const c_void,
 }
 
+/// `btManifoldPoint`, up to the distance between the two bodies there, which is below 0 where they overlap.
+#[repr(C, align(16))]
+struct ManifoldPoint {
+    _head: [u8; 0x50],
+    distance: f32,
+    _tail: [u8; 0x7c],
+}
+
 /// `btPersistentManifold`, up to its two bodies and its point count (`m_cachedPoints`, which the convex-convex
 /// processCollision reads at +0x360; see `bullet::convex`).
 #[repr(C)]
 pub struct PersistentManifold {
-    _head: [u8; 0x350],
+    _head: [u8; 0x10],
+    points: [ManifoldPoint; 4],
     body0: *mut CollisionObject,
     body1: *mut CollisionObject,
     cached_points: i32,
@@ -68,6 +78,9 @@ const _: () = {
     assert!(offset_of!(CollisionObject, activation_state) == 0xf8);
     assert!(offset_of!(CollisionObject, deactivation_time) == 0xfc);
     assert!(offset_of!(CollisionObject, user_pointer) == 0x120);
+    // The game's trigger scan reads the first point's distance at +0x60 and steps by 0xd0.
+    assert!(offset_of!(PersistentManifold, points) + offset_of!(ManifoldPoint, distance) == 0x60);
+    assert!(size_of::<ManifoldPoint>() == 0xd0);
     assert!(offset_of!(PersistentManifold, body0) == 0x350);
     assert!(offset_of!(PersistentManifold, body1) == 0x358);
     assert!(offset_of!(PersistentManifold, cached_points) == 0x360);
@@ -132,8 +145,28 @@ pub unsafe fn point_count(manifold: *const PersistentManifold) -> i32 {
     unsafe { (*manifold).cached_points }
 }
 
+/// Whether the bodies overlap at any of the manifold's points: the test the game's trigger scan makes.
+///
+/// # Safety
+/// `manifold` points at a live manifold.
+pub unsafe fn touches(manifold: *const PersistentManifold) -> bool {
+    // SAFETY: the caller's contract.
+    let (points, count) = unsafe { (&(*manifold).points, (*manifold).cached_points) };
+    points
+        .iter()
+        .take(usize::try_from(count).unwrap_or(0))
+        .any(|point| point.distance < 0.0)
+}
+
 #[cfg(test)]
 impl PersistentManifold {
+    pub fn set_distances(&mut self, distances: &[f32]) {
+        self.cached_points = distances.len() as i32;
+        for (point, &distance) in self.points.iter_mut().zip(distances) {
+            point.distance = distance;
+        }
+    }
+
     pub fn set_point_count(&mut self, points: i32) {
         self.cached_points = points;
     }
@@ -234,6 +267,20 @@ pub unsafe fn manifolds_of(island: *mut Island) -> *mut AlignedArray<*mut Persis
 pub unsafe fn array_parts<T>(array: *const AlignedArray<T>) -> (i32, *mut T) {
     // SAFETY: the caller's contract.
     unsafe { super::read_array(array) }
+}
+
+/// An array's elements, or an empty slice if it has no data.
+///
+/// # Safety
+/// `array` points at a live array, and nothing writes it or its elements while the slice is used.
+pub unsafe fn elements<'a, T>(array: *const AlignedArray<T>) -> &'a [T] {
+    // SAFETY: the caller's contract.
+    let (size, data) = unsafe { array_parts(array) };
+    match usize::try_from(size) {
+        // SAFETY: as above: `size` elements at `data`.
+        Ok(size) if size > 0 && !data.is_null() => unsafe { slice::from_raw_parts(data, size) },
+        _ => &[],
+    }
 }
 
 /// Sets an array's size, leaving its storage as it is.

@@ -58,8 +58,7 @@ fn each_part_has_its_own_key_and_the_file_takes_it() {
 
 #[test]
 fn the_optimizations_are_what_the_speed_up_option_leaves_out_and_the_physics_level() {
-    // `startup::no_speed_ups_line` names these: the solver with its body and split levers, the four levers of the
-    // stack, the body index, the motor hold and LuaJIT. The physics level goes with the part alone.
+    // `startup::no_speed_ups_line` names all of these except the physics level, which only the part switches off.
     let mut settings = Part::Optimization.settings().to_vec();
     settings.sort_unstable();
     assert_eq!(
@@ -67,15 +66,31 @@ fn the_optimizations_are_what_the_speed_up_option_leaves_out_and_the_physics_lev
         [
             "body",
             "body_index",
+            "buoyancy",
+            "cell_search",
             "hold",
+            "ignored_touch",
+            "impulse_queue",
+            "lift_aim",
+            "lift_place",
+            "light_place",
             "lua_jit",
             "manifolds",
             "mode",
+            "part_cull",
             "physics_level",
+            "row_solve",
+            "sensor_keep",
             "split",
+            "texture_mark",
+            "thruster_ray",
+            "tree_insert",
             "tree_pairs",
             "trigger_contacts",
-            "trigger_pairs"
+            "trigger_once",
+            "trigger_pairs",
+            "trigger_walk",
+            "weld_aim",
         ]
     );
 }

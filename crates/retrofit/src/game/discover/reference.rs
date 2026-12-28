@@ -40,180 +40,266 @@ pub(super) mod function {
     pub const CONTACT_PROCESSED: usize = 29;
     pub const WATER_TRIGGER_TYPE: usize = 30;
     pub const BODY_LOOKUP: usize = 31;
-    pub const PHYSICS_STEP: usize = 32;
-    pub const PLAY_STATE_UPDATE: usize = 33;
-    pub const HANG_CHECK: usize = 34;
-    pub const WORLD_TICK: usize = 35;
-    pub const GAMEPLAY_OPTIONS_BUILD: usize = 36;
-    pub const ROW_PUSH: usize = 37;
-    pub const STACK_ADD: usize = 38;
-    pub const ROW_RELEASE: usize = 39;
-    pub const GAME_ALLOC: usize = 40;
-    pub const PAUSE_MENU_MAKE: usize = 41;
-    pub const OPTIONS_MAKE: usize = 42;
-    pub const WIDGET_SET_ENABLED: usize = 43;
-    pub const DISPLAY_OPTIONS_BUILD: usize = 44;
-    pub const PAGE_FIT: usize = 45;
-    pub const CONTROL_OPTIONS_BUILD: usize = 46;
-    pub const ON_OFF_FACTORY: usize = 47;
-    pub const ON_OFF_MAKER: usize = 48;
-    pub const ON_OFF_CONSTRUCTOR: usize = 49;
-    pub const ON_OFF_REFRESH: usize = 50;
-    pub const ON_OFF_SET_LOOK: usize = 51;
-    pub const PHYSICS_CAPTION_SELECTION: usize = 52;
-    pub const DROPDOWN_CAPTION_SELECT: usize = 53;
-    pub const DROPDOWN_FACTORY: usize = 54;
-    pub const DROPDOWN_CONSTRUCTOR: usize = 55;
-    pub const DROPDOWN_MAKER: usize = 56;
-    pub const DROPDOWN_ADD_ITEM: usize = 57;
-    pub const DROPDOWN_DESTRUCTOR: usize = 58;
-    pub const HOLDER_CLONE: usize = 59;
-    pub const DROPDOWN_ON_SELECT: usize = 60;
-    pub const MAIN_MENU_UPDATE: usize = 61;
-    pub const OK_POPUP: usize = 62;
-    pub const YES_NO_POPUP: usize = 63;
-    pub const ALERT_TEXT: usize = 64;
-    pub const HUD_ALERT_TIMER: usize = 65;
-    pub const PLAY_STATE_START: usize = 66;
-    pub const PLAY_STATE_LIFTED: usize = 67;
-    pub const PLAY_STATE_GUI: usize = 68;
-    pub const GUI_FRAME: usize = 69;
-    pub const GUI_MANAGER_UPDATE: usize = 70;
-    pub const HUD_BUILD: usize = 71;
-    pub const WIDGET_FIND: usize = 72;
-    pub const WIDGET_CREATE: usize = 73;
-    pub const WIDGET_BASE_CREATE: usize = 74;
-    pub const CAPTION_WITH_REPLACING: usize = 75;
-    pub const TEXTBOX_SET_VISIBLE: usize = 76;
-    pub const TEXTBOX_SET_FONT: usize = 77;
-    pub const TEXTBOX_SET_TEXT_ALIGN: usize = 78;
-    pub const TEXTBOX_SET_COLOUR: usize = 79;
-    pub const TEXTBOX_SET_SHADOW_COLOUR: usize = 80;
-    pub const TEXTBOX_SET_SHADOW: usize = 81;
-    pub const WIDGET_PROPERTY: usize = 82;
-    pub const WIDGET_KEY_FOCUS: usize = 83;
-    pub const WIDGET_MOUSE_FOCUS: usize = 84;
-    pub const WIDGET_SET_COLOUR: usize = 85;
-    pub const WIDGET_SET_ALPHA: usize = 86;
-    pub const WIDGET_SET_COORD: usize = 87;
-    pub const TEXTBOX_TEXT_SIZE: usize = 88;
-    pub const MAIN_MENU_ROOT_FIND: usize = 89;
-    pub const TEXTBOX_TEXT_REGION: usize = 90;
-    pub const ITEMS_FOR_CATEGORY: usize = 91;
-    pub const CUSTOMIZATION_INIT: usize = 92;
-    pub const ITEM_LOADER: usize = 93;
-    pub const ITEM_INSERT: usize = 94;
-    pub const POINTER_VECTOR_GROW: usize = 95;
-    pub const CUSTOMIZATION_SANITIZE: usize = 96;
-    pub const ITEM_INTEGRITY: usize = 97;
-    pub const DIRECTORY_SETUP: usize = 98;
-    pub const CONTENT_REGISTER: usize = 99;
-    pub const TILE_DRAW_SETUP: usize = 100;
-    pub const TILE_DRAW: usize = 101;
-    pub const IMAGE_BOX_CAST: usize = 102;
-    pub const TILE_WIDGET_FIND: usize = 103;
-    pub const IMAGE_BOX_SET_ITEM_NAME: usize = 104;
-    pub const IMAGE_BOX_SET_TEXTURE: usize = 105;
-    pub const TILE_PICK: usize = 106;
-    pub const ITEM_BOX_REDRAW: usize = 107;
-    pub const BUTTON_CAST: usize = 108;
-    pub const BUTTON_SET_STATE_SELECTED: usize = 109;
-    pub const SKIN_SET_TEXTURE_NAME: usize = 110;
-    pub const TEXTURE_SIZE: usize = 111;
-    pub const CHARACTER_SAVE: usize = 112;
-    pub const CHARACTER_SERIALIZE: usize = 113;
-    pub const CHARACTER_LOAD: usize = 114;
-    pub const CHARACTER_DESERIALIZE: usize = 115;
-    pub const JOIN_PACKET: usize = 116;
-    pub const CHARACTER_CHANGE_SEND: usize = 117;
-    pub const PLAYER_SERIALIZE: usize = 118;
-    pub const HOST_CHARACTER_CHANGE: usize = 119;
-    pub const PLAYER_DESERIALIZE: usize = 120;
-    pub const HOST_JOIN: usize = 121;
-    pub const WORLD_UPDATE: usize = 122;
-    pub const PLAYER_MANAGER_TICK: usize = 123;
-    pub const PLAYER_MANAGER_LOOKUPS: usize = 124;
-    pub const PLAYER_LOOKUP: usize = 125;
-    pub const MOD_FOLDER_REGISTER: usize = 126;
-    pub const WORLD_EDITOR_UPDATE: usize = 127;
-    pub const SURFACE_SET_CENTRE: usize = 128;
-    pub const SURFACE_FINISH: usize = 129;
-    pub const WORLD_EDITOR_OPEN: usize = 130;
-    pub const GROUND_WINDOW: usize = 131;
-    pub const ASSETS_WINDOW: usize = 132;
-    pub const WORLD_DATA_LOAD: usize = 133;
-    pub const WORLD_SETTINGS_BUILD: usize = 134;
-    pub const SURFACE_WINDOWS: usize = 135;
-    pub const SURFACE_CENTRE_NOW: usize = 136;
-    pub const NEW_WORLD_WINDOW: usize = 137;
-    pub const NEW_WORLD_BUTTON: usize = 138;
-    pub const NEW_WORLD_BUTTONS_GROW: usize = 139;
-    pub const WIDGET_CLIENT: usize = 140;
-    pub const NEW_WORLD_CLICK: usize = 141;
-    pub const NEW_WORLD: usize = 142;
-    pub const WORLD_RESET: usize = 143;
-    pub const NEW_WORLD_PROMPT: usize = 144;
-    pub const EDIT_BOX_GET_CAPTION: usize = 145;
-    pub const EDITOR_TOOLBAR: usize = 146;
-    pub const TOOLBAR_ADD: usize = 147;
-    pub const TOOLBAR_BUTTON: usize = 148;
-    pub const STRING_ASSIGN: usize = 149;
-    pub const WORLD_ITEM_DESTROY: usize = 150;
-    pub const EDITOR_SAVE: usize = 151;
-    pub const DOCUMENT_SAVE: usize = 152;
-    pub const DATA_FREE: usize = 153;
-    pub const EDITOR_OPEN_CHECKED: usize = 154;
-    pub const LAST_OPEN_SET: usize = 155;
-    pub const CONTENT_BY_PATH: usize = 156;
-    pub const CONTENT_ID: usize = 157;
-    pub const WORLD_BUILDER_NEXT: usize = 158;
-    pub const PLAY_STATE_NEXT: usize = 159;
-    pub const TILE_EDITOR_NEXT: usize = 160;
-    pub const START_FILL: usize = 161;
-    pub const CHARACTER_BINDINGS_REGISTER: usize = 162;
-    pub const WORLD_BINDINGS_REGISTER: usize = 163;
-    pub const PHYSICS_BINDINGS_REGISTER: usize = 164;
-    pub const AUTO_OPEN: usize = 165;
-    pub const BROWSER_SHOW: usize = 166;
-    pub const NODE_ENTITY_TYPE_DESTROY: usize = 167;
-    pub const ENTITY_COMPONENT: usize = 168;
-    pub const TILE_EDITOR_LOAD: usize = 169;
-    pub const TILE_EDITOR_MAKE: usize = 170;
-    pub const TILE_EDITOR_CONSTRUCT: usize = 171;
-    pub const NEW_TILE_WINDOW: usize = 172;
-    pub const NEW_TILE_BUTTON: usize = 173;
-    pub const NEW_TILE_CLICK: usize = 174;
-    pub const NEW_TILE_REQUEST: usize = 175;
-    pub const NEW_TILE_SHOWN_WITH: usize = 176;
-    pub const TILE_EDITOR_GUI: usize = 177;
-    pub const TILE_SAVE_MENU: usize = 178;
-    pub const TILE_SAVE_CHECK: usize = 179;
-    pub const TILE_SAVE_THEN: usize = 180;
-    pub const TILE_SAVE: usize = 181;
-    pub const TILE_SAVE_KEPT: usize = 182;
-    pub const TILE_SAVE_AS: usize = 183;
-    pub const TILE_PATH: usize = 184;
-    pub const EDITOR_WINDOWS: usize = 185;
-    pub const CHARACTER_MENU_UPDATE: usize = 186;
-    pub const CHARACTER_GUI_BUILD: usize = 187;
-    pub const GENDER_GROUP_MAKE: usize = 188;
-    pub const GENDER_GROUP_CONSTRUCT: usize = 189;
-    pub const GENDER_GROUP_SELECT: usize = 190;
-    pub const DESCRIPTIONS_INIT: usize = 191;
-    pub const DESCRIPTIONS_RELOAD: usize = 192;
-    pub const DESCRIPTIONS_LOAD: usize = 193;
-    pub const DESCRIPTION_INSERT: usize = 194;
-    pub const STRING_COPY: usize = 195;
-    pub const STRING_MOVE_ASSIGN: usize = 196;
-    pub const STRING_DESTROY: usize = 197;
-    pub const CHARACTER_PART_LOAD_ADD: usize = 198;
-    pub const CHARACTER_PART_LOAD_BY_ID: usize = 199;
-    pub const CHARACTER_PART_LOAD: usize = 200;
-    pub const BUTTON_PROPERTY: usize = 201;
-    pub const IMAGE_BOX_PROPERTY: usize = 202;
+    pub const IMPULSE_TURN: usize = 32;
+    pub const IMPULSE_TURN_CALLER: usize = 33;
+    pub const IMPULSE_MOVE: usize = 34;
+    pub const IMPULSE_CLEAR: usize = 35;
+    pub const COMPOUND_PROCESS: usize = 36;
+    pub const COMPOUND_WALK: usize = 37;
+    pub const COMPOUND_LEAF: usize = 38;
+    pub const COMPOUND_ADD_CHILD: usize = 39;
+    pub const TREE_INSERT: usize = 40;
+    pub const TREE_INSERT_LEAF: usize = 41;
+    pub const SENSOR_LOOK: usize = 42;
+    pub const SENSOR_HIT: usize = 43;
+    pub const SENSOR_SWEEP: usize = 44;
+    pub const SWEEP_STEP: usize = 45;
+    pub const PROXY_CREATE: usize = 46;
+    pub const SHAPE_SET: usize = 47;
+    pub const RIGID_MADE: usize = 48;
+    pub const OBJECT_MADE: usize = 49;
+    pub const GET_SHAPES: usize = 50;
+    pub const BODY_ARGUMENT: usize = 51;
+    pub const LIFTABLE: usize = 52;
+    pub const SHAPE_ARGUMENT: usize = 53;
+    pub const SHAPE_FLAGS: usize = 54;
+    pub const SHAPE_BODY: usize = 55;
+    pub const KIND_FLAG: usize = 56;
+    pub const PUT_ON_LIFT: usize = 57;
+    pub const LIFT_PLACE: usize = 58;
+    pub const CREATION_BODIES: usize = 59;
+    pub const BOX_TURNED: usize = 60;
+    pub const BODIES_FREED: usize = 61;
+    pub const ANY_CONTACT: usize = 62;
+    pub const CONTACT_VISIT: usize = 63;
+    pub const CONTACT_PAIR: usize = 64;
+    pub const SHAPE_CELLS: usize = 65;
+    pub const CELL_ADD: usize = 66;
+    pub const CELL_HASH: usize = 67;
+    pub const CELL_FIND: usize = 68;
+    pub const CELL_PUSH: usize = 69;
+    pub const CELL_MARK: usize = 70;
+    pub const THRUSTER_STEP: usize = 71;
+    pub const PHYSICS_RAY: usize = 72;
+    pub const EFFECT_PLAYS: usize = 73;
+    pub const PART_LISTS: usize = 74;
+    pub const LIST_TASKS: usize = 75;
+    pub const LIST_TASK: usize = 76;
+    pub const LIST_PARTS: usize = 77;
+    pub const PART_LEVEL: usize = 78;
+    pub const LEVEL_MARK: usize = 79;
+    pub const MESH_MARK: usize = 80;
+    pub const CONTROLLER_WALKS: usize = 81;
+    pub const CONTROLLER_WALK: usize = 82;
+    pub const LAMP_STEP: usize = 83;
+    pub const HEADLIGHT_STEP: usize = 84;
+    pub const PART_BODY: usize = 85;
+    pub const BODY_PLACE: usize = 86;
+    pub const PART_IN_BODY: usize = 87;
+    pub const EFFECT_POINT: usize = 88;
+    pub const EFFECT_TURN: usize = 89;
+    pub const EFFECT_DRAWN: usize = 90;
+    pub const WELD_AIM: usize = 91;
+    pub const COMPOUND_MANIFOLDS: usize = 92;
+    pub const TRIGGER_LOOK: usize = 93;
+    pub const CULL_VIEW: usize = 94;
+    pub const CULL_TASKS: usize = 95;
+    pub const CULL_WIDE: usize = 96;
+    pub const CULL_WIDE_PARTS: usize = 97;
+    pub const CULL_NARROW: usize = 98;
+    pub const CULL_NARROW_PARTS: usize = 99;
+    pub const WATER_TICK: usize = 100;
+    pub const WATER_LOOP: usize = 101;
+    pub const BODY_TRANSFORM: usize = 102;
+    pub const PART_PLACE: usize = 103;
+    pub const MATRIX_ROTATION: usize = 104;
+    pub const WATER_FIND: usize = 105;
+    pub const BODY_FIND: usize = 106;
+    pub const RIGID_FIND: usize = 107;
+    pub const WATER_FORCE: usize = 108;
+    pub const PART_FLAGS: usize = 109;
+    pub const WORLD_FIND: usize = 110;
+    pub const IMPULSE_PUSH: usize = 111;
+    pub const ROW_ITERATIONS: usize = 112;
+    pub const ROW_ITERATION: usize = 113;
+    pub const ROW_SETUP: usize = 114;
+    pub const ROW_FUNCTIONS: usize = 115;
+    pub const ROW_BOTH_LIMITS: usize = 116;
+    pub const ROW_LOWER_LIMIT: usize = 117;
+    pub const PHYSICS_STEP: usize = 118;
+    pub const PLAY_STATE_UPDATE: usize = 119;
+    pub const HANG_CHECK: usize = 120;
+    pub const WORLD_TICK: usize = 121;
+    pub const GAMEPLAY_OPTIONS_BUILD: usize = 122;
+    pub const ROW_PUSH: usize = 123;
+    pub const STACK_ADD: usize = 124;
+    pub const ROW_RELEASE: usize = 125;
+    pub const GAME_ALLOC: usize = 126;
+    pub const PAUSE_MENU_MAKE: usize = 127;
+    pub const OPTIONS_MAKE: usize = 128;
+    pub const WIDGET_SET_ENABLED: usize = 129;
+    pub const DISPLAY_OPTIONS_BUILD: usize = 130;
+    pub const PAGE_FIT: usize = 131;
+    pub const CONTROL_OPTIONS_BUILD: usize = 132;
+    pub const ON_OFF_FACTORY: usize = 133;
+    pub const ON_OFF_MAKER: usize = 134;
+    pub const ON_OFF_CONSTRUCTOR: usize = 135;
+    pub const ON_OFF_REFRESH: usize = 136;
+    pub const ON_OFF_SET_LOOK: usize = 137;
+    pub const PHYSICS_CAPTION_SELECTION: usize = 138;
+    pub const DROPDOWN_CAPTION_SELECT: usize = 139;
+    pub const DROPDOWN_FACTORY: usize = 140;
+    pub const DROPDOWN_CONSTRUCTOR: usize = 141;
+    pub const DROPDOWN_MAKER: usize = 142;
+    pub const DROPDOWN_ADD_ITEM: usize = 143;
+    pub const DROPDOWN_DESTRUCTOR: usize = 144;
+    pub const HOLDER_CLONE: usize = 145;
+    pub const DROPDOWN_ON_SELECT: usize = 146;
+    pub const MAIN_MENU_UPDATE: usize = 147;
+    pub const OK_POPUP: usize = 148;
+    pub const YES_NO_POPUP: usize = 149;
+    pub const ALERT_TEXT: usize = 150;
+    pub const HUD_ALERT_TIMER: usize = 151;
+    pub const PLAY_STATE_START: usize = 152;
+    pub const PLAY_STATE_LIFTED: usize = 153;
+    pub const PLAY_STATE_GUI: usize = 154;
+    pub const GUI_FRAME: usize = 155;
+    pub const GUI_MANAGER_UPDATE: usize = 156;
+    pub const HUD_BUILD: usize = 157;
+    pub const WIDGET_FIND: usize = 158;
+    pub const WIDGET_CREATE: usize = 159;
+    pub const WIDGET_BASE_CREATE: usize = 160;
+    pub const CAPTION_WITH_REPLACING: usize = 161;
+    pub const TEXTBOX_SET_VISIBLE: usize = 162;
+    pub const TEXTBOX_SET_FONT: usize = 163;
+    pub const TEXTBOX_SET_TEXT_ALIGN: usize = 164;
+    pub const TEXTBOX_SET_COLOUR: usize = 165;
+    pub const TEXTBOX_SET_SHADOW_COLOUR: usize = 166;
+    pub const TEXTBOX_SET_SHADOW: usize = 167;
+    pub const WIDGET_PROPERTY: usize = 168;
+    pub const WIDGET_KEY_FOCUS: usize = 169;
+    pub const WIDGET_MOUSE_FOCUS: usize = 170;
+    pub const WIDGET_SET_COLOUR: usize = 171;
+    pub const WIDGET_SET_ALPHA: usize = 172;
+    pub const WIDGET_SET_COORD: usize = 173;
+    pub const TEXTBOX_TEXT_SIZE: usize = 174;
+    pub const MAIN_MENU_ROOT_FIND: usize = 175;
+    pub const TEXTBOX_TEXT_REGION: usize = 176;
+    pub const ITEMS_FOR_CATEGORY: usize = 177;
+    pub const CUSTOMIZATION_INIT: usize = 178;
+    pub const ITEM_LOADER: usize = 179;
+    pub const ITEM_INSERT: usize = 180;
+    pub const POINTER_VECTOR_GROW: usize = 181;
+    pub const CUSTOMIZATION_SANITIZE: usize = 182;
+    pub const ITEM_INTEGRITY: usize = 183;
+    pub const DIRECTORY_SETUP: usize = 184;
+    pub const CONTENT_REGISTER: usize = 185;
+    pub const TILE_DRAW_SETUP: usize = 186;
+    pub const TILE_DRAW: usize = 187;
+    pub const IMAGE_BOX_CAST: usize = 188;
+    pub const TILE_WIDGET_FIND: usize = 189;
+    pub const IMAGE_BOX_SET_ITEM_NAME: usize = 190;
+    pub const IMAGE_BOX_SET_TEXTURE: usize = 191;
+    pub const TILE_PICK: usize = 192;
+    pub const ITEM_BOX_REDRAW: usize = 193;
+    pub const BUTTON_CAST: usize = 194;
+    pub const BUTTON_SET_STATE_SELECTED: usize = 195;
+    pub const SKIN_SET_TEXTURE_NAME: usize = 196;
+    pub const TEXTURE_SIZE: usize = 197;
+    pub const CHARACTER_SAVE: usize = 198;
+    pub const CHARACTER_SERIALIZE: usize = 199;
+    pub const CHARACTER_LOAD: usize = 200;
+    pub const CHARACTER_DESERIALIZE: usize = 201;
+    pub const JOIN_PACKET: usize = 202;
+    pub const CHARACTER_CHANGE_SEND: usize = 203;
+    pub const PLAYER_SERIALIZE: usize = 204;
+    pub const HOST_CHARACTER_CHANGE: usize = 205;
+    pub const PLAYER_DESERIALIZE: usize = 206;
+    pub const HOST_JOIN: usize = 207;
+    pub const WORLD_UPDATE: usize = 208;
+    pub const PLAYER_MANAGER_TICK: usize = 209;
+    pub const PLAYER_MANAGER_LOOKUPS: usize = 210;
+    pub const PLAYER_LOOKUP: usize = 211;
+    pub const MOD_FOLDER_REGISTER: usize = 212;
+    pub const WORLD_EDITOR_UPDATE: usize = 213;
+    pub const SURFACE_SET_CENTRE: usize = 214;
+    pub const SURFACE_FINISH: usize = 215;
+    pub const WORLD_EDITOR_OPEN: usize = 216;
+    pub const GROUND_WINDOW: usize = 217;
+    pub const ASSETS_WINDOW: usize = 218;
+    pub const WORLD_DATA_LOAD: usize = 219;
+    pub const WORLD_SETTINGS_BUILD: usize = 220;
+    pub const SURFACE_WINDOWS: usize = 221;
+    pub const SURFACE_CENTRE_NOW: usize = 222;
+    pub const NEW_WORLD_WINDOW: usize = 223;
+    pub const NEW_WORLD_BUTTON: usize = 224;
+    pub const NEW_WORLD_BUTTONS_GROW: usize = 225;
+    pub const WIDGET_CLIENT: usize = 226;
+    pub const NEW_WORLD_CLICK: usize = 227;
+    pub const NEW_WORLD: usize = 228;
+    pub const WORLD_RESET: usize = 229;
+    pub const NEW_WORLD_PROMPT: usize = 230;
+    pub const EDIT_BOX_GET_CAPTION: usize = 231;
+    pub const EDITOR_TOOLBAR: usize = 232;
+    pub const TOOLBAR_ADD: usize = 233;
+    pub const TOOLBAR_BUTTON: usize = 234;
+    pub const STRING_ASSIGN: usize = 235;
+    pub const WORLD_ITEM_DESTROY: usize = 236;
+    pub const EDITOR_SAVE: usize = 237;
+    pub const DOCUMENT_SAVE: usize = 238;
+    pub const DATA_FREE: usize = 239;
+    pub const EDITOR_OPEN_CHECKED: usize = 240;
+    pub const LAST_OPEN_SET: usize = 241;
+    pub const CONTENT_BY_PATH: usize = 242;
+    pub const CONTENT_ID: usize = 243;
+    pub const WORLD_BUILDER_NEXT: usize = 244;
+    pub const PLAY_STATE_NEXT: usize = 245;
+    pub const TILE_EDITOR_NEXT: usize = 246;
+    pub const START_FILL: usize = 247;
+    pub const CHARACTER_BINDINGS_REGISTER: usize = 248;
+    pub const WORLD_BINDINGS_REGISTER: usize = 249;
+    pub const PHYSICS_BINDINGS_REGISTER: usize = 250;
+    pub const AUTO_OPEN: usize = 251;
+    pub const BROWSER_SHOW: usize = 252;
+    pub const NODE_ENTITY_TYPE_DESTROY: usize = 253;
+    pub const ENTITY_COMPONENT: usize = 254;
+    pub const TILE_EDITOR_LOAD: usize = 255;
+    pub const TILE_EDITOR_MAKE: usize = 256;
+    pub const TILE_EDITOR_CONSTRUCT: usize = 257;
+    pub const NEW_TILE_WINDOW: usize = 258;
+    pub const NEW_TILE_BUTTON: usize = 259;
+    pub const NEW_TILE_CLICK: usize = 260;
+    pub const NEW_TILE_REQUEST: usize = 261;
+    pub const NEW_TILE_SHOWN_WITH: usize = 262;
+    pub const TILE_EDITOR_GUI: usize = 263;
+    pub const TILE_SAVE_MENU: usize = 264;
+    pub const TILE_SAVE_CHECK: usize = 265;
+    pub const TILE_SAVE_THEN: usize = 266;
+    pub const TILE_SAVE: usize = 267;
+    pub const TILE_SAVE_KEPT: usize = 268;
+    pub const TILE_SAVE_AS: usize = 269;
+    pub const TILE_PATH: usize = 270;
+    pub const EDITOR_WINDOWS: usize = 271;
+    pub const CHARACTER_MENU_UPDATE: usize = 272;
+    pub const CHARACTER_GUI_BUILD: usize = 273;
+    pub const GENDER_GROUP_MAKE: usize = 274;
+    pub const GENDER_GROUP_CONSTRUCT: usize = 275;
+    pub const GENDER_GROUP_SELECT: usize = 276;
+    pub const DESCRIPTIONS_INIT: usize = 277;
+    pub const DESCRIPTIONS_RELOAD: usize = 278;
+    pub const DESCRIPTIONS_LOAD: usize = 279;
+    pub const DESCRIPTION_INSERT: usize = 280;
+    pub const STRING_COPY: usize = 281;
+    pub const STRING_MOVE_ASSIGN: usize = 282;
+    pub const STRING_DESTROY: usize = 283;
+    pub const CHARACTER_PART_LOAD_ADD: usize = 284;
+    pub const CHARACTER_PART_LOAD_BY_ID: usize = 285;
+    pub const CHARACTER_PART_LOAD: usize = 286;
+    pub const BUTTON_PROPERTY: usize = 287;
+    pub const IMAGE_BOX_PROPERTY: usize = 288;
 }
 
-pub(super) static FUNCTIONS: [Function; 203] = [
+pub(super) static FUNCTIONS: [Function; 289] = [
     Function {
         name: "btDantzigSolver::solveMLCP",
         route: Route::RttiSlot { class: ".?AVbtDantzigSolver@@", slot: 1 },
@@ -533,6 +619,872 @@ pub(super) static FUNCTIONS: [Function; 203] = [
         based: &[],
         data: &[],
         digest: 0x1834f4fc9a246aa5,
+    },
+    Function {
+        name: "the turn of the world's impulse queues",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x4), (0x4, 0xba), (0xbe, 0xfd), (0x1bb, 0x19), (0x1d4, 0x4b), (0x21f, 0x22)],
+        fields: &[(0x35, 4), (0x9a, 4), (0xad, 4), (0xfd, 4), (0x12f, 4), (0x1dd, 4), (0x1e4, 4), (0x1e9, 4), (0x200, 4), (0x207, 4), (0x20c, 4), (0x228, 4), (0x22f, 4), (0x238, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x343dddbbcadee0bd,
+    },
+    Function {
+        name: "the update that turns every world's impulse queues",
+        route: Route::SingleCallerOf { function: function::IMPULSE_TURN, call_at: 0xcb },
+        leaf: false,
+        ranges: &[(0x0, 0x1f8)],
+        fields: &[(0x23, 4), (0x2f, 4), (0xcc, 4), (0x10c, 4), (0x14b, 4), (0x157, 4), (0x15e, 4), (0x1b4, 4), (0x1d6, 4), (0x1f3, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x32586f9ea5d8bec5,
+    },
+    Function {
+        name: "the impulse deque's move",
+        route: Route::CallIn { function: function::IMPULSE_TURN, offset: 0x99 },
+        leaf: false,
+        ranges: &[(0x0, 0x7c)],
+        fields: &[(0x16, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x0dbdb2cd1eec7050,
+    },
+    Function {
+        name: "the impulse deque's clearing",
+        route: Route::CallIn { function: function::IMPULSE_MOVE, offset: 0x15 },
+        leaf: false,
+        ranges: &[(0x0, 0xc3)],
+        fields: &[(0x66, 4), (0x9d, 4), (0xbe, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x2448534be35aaa2e,
+    },
+    Function {
+        name: "btCompoundCollisionAlgorithm::processCollision",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0xd55)],
+        fields: &[(0x1e, 4), (0x80, 4), (0xcf, 4), (0x11e, 4), (0x12a, 4), (0x136, 4), (0x142, 4), (0x156, 4), (0x1fc, 4), (0x258, 4), (0x27e, 4), (0x2ac, 4), (0x2fb, 4), (0x731, 4), (0x761, 4), (0xc1a, 4), (0xc69, 4), (0xce1, 4), (0xcfe, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x1dbaf84bbba8aff4,
+    },
+    Function {
+        name: "the compound's walk over its children",
+        route: Route::CallIn { function: function::COMPOUND_PROCESS, offset: 0x730 },
+        leaf: false,
+        ranges: &[(0x0, 0x13), (0x13, 0x44b), (0x45e, 0x1)],
+        fields: &[(0x99, 4), (0x126, 4), (0x176, 4), (0x1c2, 4), (0x1fc, 4), (0x23e, 4), (0x301, 4), (0x345, 4), (0x396, 4), (0x3d4, 4), (0x41e, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x65f59e0a612ef123,
+    },
+    Function {
+        name: "btCompoundLeafCallback::ProcessChildShape",
+        route: Route::CallIn { function: function::COMPOUND_WALK, offset: 0x41d },
+        leaf: false,
+        ranges: &[(0x0, 0x5e), (0x5e, 0x47b), (0x4d9, 0x1ba)],
+        fields: &[(0x1e, 4), (0x3c, 4), (0x558, 4), (0x678, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x6a6b5afbe6d1b1c6,
+    },
+    Function {
+        name: "btCompoundShape::addChildShape",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x47), (0x47, 0xeb), (0x132, 0xcf), (0x201, 0x1e), (0x21f, 0x51)],
+        fields: &[(0x100, 4), (0x14f, 4), (0x1df, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xc8af124d75407eaf,
+    },
+    Function {
+        name: "btDbvt::insert",
+        route: Route::CallIn { function: function::COMPOUND_ADD_CHILD, offset: 0xff },
+        leaf: false,
+        ranges: &[(0x0, 0x98)],
+        fields: &[(0x39, 4), (0x79, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x5e18244d5b654a25,
+    },
+    Function {
+        name: "insertleaf (btDbvt)",
+        route: Route::CallIn { function: function::TREE_INSERT, offset: 0x78 },
+        leaf: false,
+        ranges: &[(0x0, 0x42), (0x42, 0xea), (0x12c, 0xbf)],
+        fields: &[(0x58, 4), (0xe1, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xc6b93c944c40939d,
+    },
+    Function {
+        name: "a sensor's look",
+        route: Route::RttiSlot { class: ".?AVSensorController@@", slot: 38 },
+        leaf: false,
+        ranges: &[(0x0, 0x912)],
+        fields: &[(0x63, 4), (0x77, 4), (0x94, 4), (0x9c, 4), (0xb0, 4), (0x10e, 4), (0x113, 4), (0x150, 4), (0x157, 4), (0x15c, 4), (0x17f, 4), (0x1b4, 4), (0x533, 4), (0x56c, 4), (0x574, 4), (0x587, 4), (0x5d3, 4), (0x62b, 4), (0x630, 4), (0x67c, 4), (0x698, 4), (0x6e1, 4), (0x71f, 4), (0x72b, 4), (0x77d, 4), (0x782, 4), (0x7b6, 4), (0x86f, 4), (0x87c, 4), (0x8ba, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x59306bb2df6f2d9f,
+    },
+    Function {
+        name: "a sensor's hit",
+        route: Route::RttiSlot { class: ".?AVSensorIgnoreShapeConvexResultCallback@@", slot: 2 },
+        leaf: false,
+        ranges: &[(0x0, 0x96)],
+        fields: &[(0x37, 4), (0x92, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x2c0103a571307059,
+    },
+    Function {
+        name: "convexSweepTest (btCollisionWorld)",
+        route: Route::CallIn { function: function::SENSOR_LOOK, offset: 0x71e },
+        leaf: false,
+        ranges: &[(0x0, 0x380)],
+        fields: &[(0x3c, 4), (0xaf, 4), (0x101, 4), (0x10d, 4), (0x119, 4), (0x132, 4), (0x140, 4), (0x15a, 4), (0x176, 4), (0x17d, 4), (0x281, 4), (0x346, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x2bff212d25be1de7,
+    },
+    Function {
+        name: "btSingleSweepCallback::process",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0xa6)],
+        fields: &[(0x95, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xfd1a7ac1c2342c03,
+    },
+    Function {
+        name: "btDbvtBroadphase::createProxy",
+        route: Route::RttiSlot { class: ".?AVbtDbvtBroadphase2@@", slot: 1 },
+        leaf: false,
+        ranges: &[(0x0, 0x14d)],
+        fields: &[(0x29, 4), (0xb6, 4), (0x119, 4), (0x130, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xafd824c50743838c,
+    },
+    Function {
+        name: "btCollisionObject::setCollisionShape",
+        route: Route::RttiSlot { class: ".?AVbtRigidBody@@", slot: 1 },
+        leaf: true,
+        ranges: &[(0x0, 0x15)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x74085b4f7d9202d4,
+    },
+    Function {
+        name: "btRigidBody::btRigidBody",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x56)],
+        fields: &[(0x16, 4), (0x1e, 4), (0x43, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x9fcb23c4922d612b,
+    },
+    Function {
+        name: "btCollisionObject::btCollisionObject",
+        route: Route::CallIn { function: function::RIGID_MADE, offset: 0x15 },
+        leaf: true,
+        ranges: &[(0x0, 0x172)],
+        fields: &[(0x3, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xd6ef1d82ea4b484f,
+    },
+    Function {
+        name: "getShapes (a body's, for scripts)",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x191)],
+        fields: &[(0x23, 4), (0x31, 4), (0x41, 4), (0x4a, 4), (0x67, 4), (0x8b, 4), (0xb4, 4), (0xc2, 4), (0xcd, 4), (0xde, 4), (0xf2, 4), (0xfb, 4), (0x109, 4), (0x117, 4), (0x12b, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xae75d6da4034cf43,
+    },
+    Function {
+        name: "a script function's body",
+        route: Route::CallIn { function: function::GET_SHAPES, offset: 0x66 },
+        leaf: false,
+        ranges: &[(0x0, 0x187)],
+        fields: &[(0x33, 4), (0x3e, 4), (0x4d, 4), (0x52, 4), (0xda, 4), (0xdf, 4), (0x146, 4), (0x14d, 4), (0x156, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x4bb1c169d808d462,
+    },
+    Function {
+        name: "liftable (a shape's, for scripts)",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0xc7)],
+        fields: &[(0xf, 4), (0x1d, 4), (0x2d, 4), (0x36, 4), (0x56, 4), (0x66, 4), (0x7c, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x0185b00fca1126a5,
+    },
+    Function {
+        name: "a script function's shape",
+        route: Route::CallIn { function: function::LIFTABLE, offset: 0x55 },
+        leaf: false,
+        ranges: &[(0x0, 0x17f)],
+        fields: &[(0x31, 4), (0x3c, 4), (0x4b, 4), (0x50, 4), (0xd8, 4), (0xdd, 4), (0x13f, 4), (0x146, 4), (0x14f, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x32fae91048ef51f3,
+    },
+    Function {
+        name: "a shape's flags",
+        route: Route::CallIn { function: function::LIFTABLE, offset: 0x65 },
+        leaf: false,
+        ranges: &[(0x0, 0x203)],
+        fields: &[(0x2d, 4), (0x49, 4), (0x50, 4), (0x55, 4), (0xa2, 4), (0xb8, 4), (0xca, 4), (0x157, 4), (0x15f, 4), (0x1ad, 4), (0x1d2, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x562944c140564423,
+    },
+    Function {
+        name: "a shape's body",
+        route: Route::CallIn { function: function::SHAPE_FLAGS, offset: 0x2c },
+        leaf: false,
+        ranges: &[(0x0, 0x1c5)],
+        fields: &[(0x69, 4), (0x70, 4), (0x75, 4), (0x7c, 4), (0x8e, 4), (0x93, 4), (0x125, 4), (0x12b, 4), (0x13c, 4), (0x142, 4), (0x14e, 4), (0x187, 4), (0x194, 4), (0x19b, 4), (0x1a0, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x71cbd03ec01a592a,
+    },
+    Function {
+        name: "a flag of a kind of part",
+        route: Route::CallIn { function: function::SHAPE_FLAGS, offset: 0x15e },
+        leaf: false,
+        ranges: &[(0x0, 0x4), (0x4, 0x23), (0x27, 0x35), (0x5c, 0x18), (0x74, 0x13)],
+        fields: &[(0x60, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xef8c41bc4f9f865d,
+    },
+    Function {
+        name: "a body on the lift",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x60d)],
+        fields: &[(0x58, 4), (0x98, 4), (0x10e, 4), (0x113, 4), (0x134, 4), (0x155, 4), (0x1d4, 4), (0x20a, 4), (0x30d, 4), (0x31c, 4), (0x329, 4), (0x33d, 4), (0x408, 4), (0x40f, 4), (0x414, 4), (0x429, 4), (0x42e, 4), (0x44c, 4), (0x460, 4), (0x550, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x3797891d71f90ba0,
+    },
+    Function {
+        name: "whether the lift holds a creation",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x425)],
+        fields: &[(0x3a, 4), (0x5b, 4), (0x7f, 4), (0xbc, 4), (0x19b, 4), (0x1c5, 4), (0x26d, 4), (0x27c, 4), (0x289, 4), (0x29d, 4), (0x31d, 4), (0x32c, 4), (0x339, 4), (0x36d, 4), (0x37c, 4), (0x389, 4), (0x3b0, 4), (0x3bf, 4), (0x3cc, 4), (0x3e0, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x84bad597662033e8,
+    },
+    Function {
+        name: "a creation's bodies",
+        route: Route::CallIn { function: function::LIFT_PLACE, offset: 0x5a },
+        leaf: false,
+        ranges: &[(0x0, 0xd1)],
+        fields: &[(0x62, 4), (0x6d, 4), (0x75, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xf0f34c3403e146f7,
+    },
+    Function {
+        name: "a shape's box, turned",
+        route: Route::CallIn { function: function::LIFT_PLACE, offset: 0x19a },
+        leaf: false,
+        ranges: &[(0x0, 0x31a)],
+        fields: &[(0x1fa, 4), (0x271, 4), (0x28f, 4), (0x2fe, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb8533619383c3bb3,
+    },
+    Function {
+        name: "a set of bodies freed",
+        route: Route::CallIn { function: function::LIFT_PLACE, offset: 0x26c },
+        leaf: false,
+        ranges: &[(0x0, 0x76)],
+        fields: &[(0x4a, 4), (0x57, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x562e62ccff842fdd,
+    },
+    Function {
+        name: "PenetrationAnyContactResultCallback::addSingleResult",
+        route: Route::RttiSlot {
+            class: ".?AVPenetrationAnyContactResultCallback@@",
+            slot: 2,
+        },
+        leaf: false,
+        ranges: &[(0x0, 0xa9)],
+        fields: &[(0x84, 4), (0x92, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xe83689a4cbf37056,
+    },
+    Function {
+        name: "what visits the things a question whether something touches meets",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x62)],
+        fields: &[(0x3b, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xd2358a62f053c17d,
+    },
+    Function {
+        name: "btCollisionWorld::contactPairTest",
+        route: Route::CallIn { function: function::CONTACT_VISIT, offset: 0x3a },
+        leaf: false,
+        ranges: &[(0x0, 0x117)],
+        fields: &[(0x9d, 4), (0xa4, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xfc80d76631e9300a,
+    },
+    Function {
+        name: "a shape put into the squares it meets",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x22), (0x22, 0xd5), (0xf7, 0x71), (0x168, 0x12), (0x17a, 0x6)],
+        fields: &[(0xa, 4), (0x44, 4), (0x147, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x27526e3cbb77d8f3,
+    },
+    Function {
+        name: "a shape put into one square",
+        route: Route::CallIn { function: function::SHAPE_CELLS, offset: 0x146 },
+        leaf: false,
+        ranges: &[(0x0, 0x1ce)],
+        fields: &[(0x2d, 4), (0x3c, 4), (0x81, 4), (0x92, 4), (0xc2, 4), (0xfc, 4), (0x112, 4), (0x123, 4), (0x173, 4), (0x179, 4), (0x1a2, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb40738a306f2a8a6,
+    },
+    Function {
+        name: "the hash of a square",
+        route: Route::CallIn { function: function::CELL_ADD, offset: 0x2c },
+        leaf: true,
+        ranges: &[(0x0, 0x25)],
+        fields: &[(0x15, 4), (0x1c, 4), (0x21, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x387a1614621c7dff,
+    },
+    Function {
+        name: "the search for a square",
+        route: Route::CallIn { function: function::CELL_ADD, offset: 0x3b },
+        leaf: true,
+        ranges: &[(0x0, 0x4c)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x0fddcba289616fa8,
+    },
+    Function {
+        name: "a shape put at the end of a square's list",
+        route: Route::CallIn { function: function::CELL_ADD, offset: 0x80 },
+        leaf: false,
+        ranges: &[(0x0, 0x75)],
+        fields: &[(0x2b, 4), (0x71, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xac02fe82d180f12b,
+    },
+    Function {
+        name: "a square marked as changed",
+        route: Route::CallIn { function: function::CELL_ADD, offset: 0x91 },
+        leaf: false,
+        ranges: &[(0x0, 0x28d)],
+        fields: &[(0x32, 4), (0x9c, 4), (0xa2, 4), (0xbe, 4), (0x171, 4), (0x1c2, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x58fd6249ed592caf,
+    },
+    Function {
+        name: "ThrusterController::vf38",
+        route: Route::RttiSlot {
+            class: ".?AVThrusterController@@",
+            slot: 38,
+        },
+        leaf: false,
+        ranges: &[(0x0, 0xd76)],
+        fields: &[(0x68, 4), (0xb4, 4), (0xe6, 4), (0xee, 4), (0xfd, 4), (0x123, 4), (0x133, 4), (0x171, 4), (0x181, 4), (0x18c, 4), (0x197, 4), (0x1af, 4), (0x1c2, 4), (0x1e8, 4), (0x216, 4), (0x225, 4), (0x246, 4), (0x255, 4), (0x27c, 4), (0x28b, 4), (0x29a, 4), (0x2a5, 4), (0x2e7, 4), (0x2f7, 4), (0x301, 4), (0x322, 4), (0x33a, 4), (0x352, 4), (0x388, 4), (0x38d, 4), (0x3cf, 4), (0x439, 4), (0x451, 4), (0x47c, 4), (0x4a9, 4), (0x4b6, 4), (0x4c1, 4), (0x4cb, 4), (0x4d6, 4), (0x4e6, 4), (0x4f5, 4), (0x4ff, 4), (0x510, 4), (0x524, 4), (0x565, 4), (0x5c0, 4), (0x5e0, 4), (0x5ef, 4), (0x607, 4), (0x620, 4), (0x6a2, 4), (0x6ad, 4), (0x6b7, 4), (0x6c7, 4), (0x6d6, 4), (0x6ee, 4), (0x707, 4), (0x713, 4), (0x794, 4), (0x79e, 4), (0x7ae, 4), (0x7bd, 4), (0x7f6, 4), (0x7fc, 4), (0x815, 4), (0x82a, 4), (0x873, 4), (0x878, 4), (0x89e, 4), (0x8b1, 4), (0x99e, 4), (0x9f0, 4), (0xa13, 4), (0xaa7, 4), (0xab3, 4), (0xb10, 4), (0xb1d, 4), (0xb28, 4), (0xb32, 4), (0xb3d, 4), (0xb4d, 4), (0xb5c, 4), (0xb74, 4), (0xb7c, 4), (0xb95, 4), (0xbad, 4), (0xbb8, 4), (0xbc1, 4), (0xbd0, 4), (0xbdc, 4), (0xbf3, 4), (0xc06, 4), (0xc41, 4), (0xc4e, 4), (0xc59, 4), (0xc63, 4), (0xc6e, 4), (0xc7e, 4), (0xc8d, 4), (0xca5, 4), (0xcad, 4), (0xcc6, 4), (0xcda, 4), (0xd19, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xaef8f15134cb7ae8,
+    },
+    Function {
+        name: "a ray through the world",
+        route: Route::CallIn { function: function::THRUSTER_STEP, offset: 0xaa6 },
+        leaf: false,
+        ranges: &[(0x0, 0x254)],
+        fields: &[(0x52, 4), (0x61, 4), (0x68, 4), (0x6d, 4), (0xa9, 4), (0xd8, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x9fb070ed64ba1600,
+    },
+    Function {
+        name: "whether an effect plays",
+        route: Route::CallIn { function: function::THRUSTER_STEP, offset: 0x438 },
+        leaf: true,
+        ranges: &[(0x0, 0x34)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0xd09efbbe75623032,
+    },
+    Function {
+        name: "the lists of the parts in sight",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x247)],
+        fields: &[(0x89, 4), (0x98, 4), (0xb5, 4), (0xc4, 4), (0xe1, 4), (0xf0, 4), (0x106, 4), (0x192, 4), (0x19f, 4), (0x1ab, 4), (0x1bb, 4), (0x1c7, 4), (0x1d7, 4), (0x1e3, 4), (0x1f4, 4), (0x201, 4), (0x213, 4), (0x220, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x729aad8ea47cef84,
+    },
+    Function {
+        name: "the three tasks that make a list",
+        route: Route::CallIn { function: function::PART_LISTS, offset: 0x191 },
+        leaf: false,
+        ranges: &[(0x0, 0x25b)],
+        fields: &[(0x38, 4), (0x3e, 4), (0x82, 4), (0x91, 4), (0xa9, 4), (0xcd, 4), (0xe4, 4), (0x109, 4), (0x12e, 4), (0x147, 4), (0x167, 4), (0x18b, 4), (0x19e, 4), (0x1ad, 4), (0x1b3, 4), (0x1ce, 4), (0x1f5, 4), (0x207, 4), (0x222, 4), (0x236, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x128d352d3db2cf6f,
+    },
+    Function {
+        name: "a list's task",
+        route: Route::LeaIn { function: function::LIST_TASKS, offset: 0xca },
+        leaf: false,
+        ranges: &[(0x0, 0x33)],
+        fields: &[(0x2a, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb31a4dfb92e4879f,
+    },
+    Function {
+        name: "a list of the parts in sight",
+        route: Route::CallIn { function: function::LIST_TASK, offset: 0x29 },
+        leaf: false,
+        ranges: &[(0x0, 0x3c5)],
+        fields: &[(0x58, 4), (0x145, 4), (0x256, 4), (0x316, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x228376ffaddcc3cd,
+    },
+    Function {
+        name: "the level of detail of a part",
+        route: Route::CallIn { function: function::LIST_PARTS, offset: 0x144 },
+        leaf: false,
+        ranges: &[(0x0, 0xd1), (0xd1, 0xc0), (0x191, 0x4e)],
+        fields: &[(0x7b, 4), (0x117, 4), (0x1b7, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x55ad788ac6bf6152,
+    },
+    Function {
+        name: "a level of detail marked as used",
+        route: Route::CallIn { function: function::PART_LEVEL, offset: 0x116 },
+        leaf: false,
+        ranges: &[(0x0, 0xce)],
+        fields: &[(0x3b, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x12c98869d14c8aa2,
+    },
+    Function {
+        name: "a mesh marked as used",
+        route: Route::CallIn { function: function::LEVEL_MARK, offset: 0x3a },
+        leaf: false,
+        ranges: &[(0x0, 0x166)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x44ca833f5ed214a7,
+    },
+    Function {
+        name: "the walks over the controllers of each world",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x116), (0x116, 0xde), (0x1f4, 0x8f)],
+        fields: &[(0x19, 4), (0x37, 4), (0x3e, 4), (0x50, 4), (0x87, 4), (0x8e, 4), (0xa8, 4), (0xb9, 4), (0xc5, 4), (0xd3, 4), (0xda, 4), (0xe1, 4), (0xe6, 4), (0xf7, 4), (0xff, 4), (0x14a, 4), (0x158, 4), (0x15f, 4), (0x174, 4), (0x1e0, 4), (0x243, 4), (0x259, 4), (0x269, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xcc4a04d5bbeeb4cb,
+    },
+    Function {
+        name: "the walk over the controllers of a world",
+        route: Route::CallIn { function: function::CONTROLLER_WALKS, offset: 0xa7 },
+        leaf: false,
+        ranges: &[(0x0, 0x52c)],
+        fields: &[(0x2f, 4), (0x153, 4), (0x3fa, 4), (0x451, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xf68a72944be343c3,
+    },
+    Function {
+        name: "LightController::vf37",
+        route: Route::RttiSlot { class: ".?AVLightController@@", slot: 37 },
+        leaf: false,
+        ranges: &[(0x0, 0x4f1)],
+        fields: &[(0x5a, 4), (0x72, 4), (0xd2, 4), (0xdf, 4), (0xef, 4), (0x432, 4), (0x447, 4), (0x45e, 4), (0x49c, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb1218cf2b754a46f,
+    },
+    Function {
+        name: "SpotLightController::vf37",
+        route: Route::RttiSlot { class: ".?AVSpotLightController@@", slot: 37 },
+        leaf: false,
+        ranges: &[(0x0, 0x4f1)],
+        fields: &[(0x5a, 4), (0x72, 4), (0xd2, 4), (0xdf, 4), (0xef, 4), (0x432, 4), (0x447, 4), (0x45e, 4), (0x49c, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb1218cf2b754a46f,
+    },
+    Function {
+        name: "a part's body",
+        route: Route::CallIn { function: function::LAMP_STEP, offset: 0x71 },
+        leaf: false,
+        ranges: &[(0x0, 0x1c5)],
+        fields: &[(0x69, 4), (0x70, 4), (0x75, 4), (0x7c, 4), (0x8e, 4), (0x93, 4), (0x125, 4), (0x12b, 4), (0x13c, 4), (0x142, 4), (0x14e, 4), (0x187, 4), (0x194, 4), (0x19b, 4), (0x1a0, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x71cbd03ec01a592a,
+    },
+    Function {
+        name: "the place of a body",
+        route: Route::CallIn { function: function::LAMP_STEP, offset: 0xde },
+        leaf: false,
+        ranges: &[(0x0, 0x106)],
+        fields: &[(0x2d, 4), (0x32, 4), (0x66, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xa7f6e8b2b3b51fd0,
+    },
+    Function {
+        name: "the place of a part in its body",
+        route: Route::CallIn { function: function::LAMP_STEP, offset: 0xee },
+        leaf: false,
+        ranges: &[(0x0, 0x4b3)],
+        fields: &[(0x55, 4), (0x119, 4), (0x128, 4), (0x45f, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x6897aa30a418e6b3,
+    },
+    Function {
+        name: "an effect told its point",
+        route: Route::CallIn { function: function::LAMP_STEP, offset: 0x431 },
+        leaf: true,
+        ranges: &[(0x0, 0xb6)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0xb980c286abcc5fbc,
+    },
+    Function {
+        name: "an effect told its turn",
+        route: Route::CallIn { function: function::LAMP_STEP, offset: 0x45d },
+        leaf: true,
+        ranges: &[(0x0, 0xa0)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x3499e7185f41e12e,
+    },
+    Function {
+        name: "an effect's place read by what draws it",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x17b)],
+        fields: &[(0x1b, 4), (0xa1, 4), (0xaf, 4), (0xc1, 4), (0xf1, 4), (0x105, 4), (0x111, 4), (0x14d, 4), (0x15d, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xc21628b92083e571,
+    },
+    Function {
+        name: "what the weld tool finds of a creation it points at",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x53a)],
+        fields: &[(0x1f, 4), (0xa9, 4), (0xb5, 4), (0xc0, 4), (0xdf, 4), (0x104, 4), (0x111, 4), (0x1a9, 4), (0x29d, 4), (0x2ac, 4), (0x2b9, 4), (0x2e0, 4), (0x2ef, 4), (0x2fc, 4), (0x310, 4), (0x323, 4), (0x3d6, 4), (0x3dc, 4), (0x3e2, 4), (0x4dd, 4), (0x4ec, 4), (0x4f9, 4), (0x50d, 4), (0x51b, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xec0cf39ef713e1c1,
+    },
+    Function {
+        name: "btCompoundCollisionAlgorithm::getAllContactManifolds",
+        route: Route::HeldSlot { function: function::COMPOUND_PROCESS, held_at: 1, slot: 3 },
+        leaf: false,
+        ranges: &[(0x0, 0x1d), (0x1d, 0x3a), (0x57, 0x10)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x3dd29f6b29e525d4,
+    },
+    Function {
+        name: "the look at what each trigger holds",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x1830)],
+        fields: &[(0x65, 4), (0xa1, 4), (0xab, 4), (0xb8, 4), (0xcb, 4), (0xeb, 4), (0x11f, 4), (0x127, 4), (0x2b0, 4), (0x2d8, 4), (0x4a4, 4), (0x4a9, 4), (0x5c9, 4), (0x5d8, 4), (0x5fd, 4), (0x61a, 4), (0x62a, 4), (0x6ef, 4), (0x79b, 4), (0x81b, 4), (0x86a, 4), (0x99d, 4), (0xaa3, 4), (0xbcd, 4), (0xd5a, 4), (0xd9e, 4), (0xdc0, 4), (0xdc5, 4), (0xdf0, 4), (0xdff, 4), (0x1293, 4), (0x12bb, 4), (0x12c4, 4), (0x1309, 4), (0x133f, 4), (0x13fd, 4), (0x149d, 4), (0x156b, 4), (0x157b, 4), (0x15d9, 4), (0x15df, 4), (0x15f3, 4), (0x15fc, 4), (0x160f, 4), (0x163e, 4), (0x165e, 4), (0x166e, 4), (0x1682, 4), (0x168f, 4), (0x16b9, 4), (0x16d2, 4), (0x16dc, 4), (0x1709, 4), (0x171f, 4), (0x172c, 4), (0x1759, 4), (0x1772, 4), (0x1787, 4), (0x17aa, 4), (0x1802, 4)],
+        based: &[0x822, 0x1808, 0x180c, 0x1810, 0x1814, 0x1818, 0x181c, 0x1820, 0x1824, 0x1828, 0x182c],
+        data: &[],
+        digest: 0x2522111616be067e,
+    },
+    Function {
+        name: "the cull of a view",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x639)],
+        fields: &[(0x5d, 4), (0xb4, 4), (0xc4, 4), (0x127, 4), (0x18b, 4), (0x19b, 4), (0x31a, 4), (0x326, 4), (0x37b, 4), (0x38f, 4), (0x3bf, 4), (0x3d3, 4), (0x410, 4), (0x422, 4), (0x4d7, 4), (0x4f5, 4), (0x500, 4), (0x52c, 4), (0x537, 4), (0x59c, 4), (0x5aa, 4), (0x5b7, 4), (0x5c9, 4), (0x5d6, 4), (0x5ea, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x25f13f3ad764fbb1,
+    },
+    Function {
+        name: "the cull's three tasks",
+        route: Route::CallIn { function: function::CULL_VIEW, offset: 0x59b },
+        leaf: false,
+        ranges: &[(0x0, 0x248)],
+        fields: &[(0x38, 4), (0x3e, 4), (0x79, 4), (0x8a, 4), (0xa5, 4), (0xc2, 4), (0xda, 4), (0x100, 4), (0x11f, 4), (0x138, 4), (0x158, 4), (0x174, 4), (0x186, 4), (0x195, 4), (0x19b, 4), (0x1b6, 4), (0x1de, 4), (0x1f0, 4), (0x20e, 4), (0x223, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x7b5a0e62978289da,
+    },
+    Function {
+        name: "the cull of the wide groups (its task)",
+        route: Route::LeaIn { function: function::CULL_TASKS, offset: 0x11c },
+        leaf: true,
+        ranges: &[(0x0, 0x9)],
+        fields: &[(0x5, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xedacb9a9e07f9ce7,
+    },
+    Function {
+        name: "the cull of the wide groups' parts",
+        route: Route::JumpIn { function: function::CULL_WIDE, offset: 0x4 },
+        leaf: false,
+        ranges: &[(0x0, 0x21), (0x21, 0x2c8), (0x2e9, 0x9)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x7bc838b4647db1fc,
+    },
+    Function {
+        name: "the cull of the narrow groups (its task)",
+        route: Route::LeaIn { function: function::CULL_TASKS, offset: 0x171 },
+        leaf: true,
+        ranges: &[(0x0, 0x9)],
+        fields: &[(0x5, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xedacb9a9e07f9ce7,
+    },
+    Function {
+        name: "the cull of the narrow groups' parts",
+        route: Route::JumpIn { function: function::CULL_NARROW, offset: 0x4 },
+        leaf: false,
+        ranges: &[(0x0, 0x21), (0x21, 0x2b3), (0x2d4, 0x9)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x74a3893d22fcc4e0,
+    },
+    Function {
+        name: "AreaTriggerManager::vf1 (its tick)",
+        route: Route::RttiSlot { class: ".?AVAreaTriggerManager@@", slot: 1 },
+        leaf: false,
+        ranges: &[(0x0, 0x1aa)],
+        fields: &[(0x36, 4), (0x5a, 4), (0x6f, 4), (0xc5, 4), (0xd5, 4), (0x112, 4), (0x13b, 4), (0x141, 4), (0x154, 4), (0x15a, 4), (0x160, 4), (0x18c, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x78b61937d736d796,
+    },
+    Function {
+        name: "the loop over the parts in one water",
+        route: Route::CallIn { function: function::WATER_TICK, offset: 0x111 },
+        leaf: false,
+        ranges: &[(0x0, 0xa56)],
+        fields: &[(0x65, 4), (0x7e, 4), (0x171, 4), (0x17e, 4), (0x186, 4), (0x19d, 4), (0x20d, 4), (0x21f, 4), (0x542, 4), (0x61b, 4), (0x76e, 4), (0x7a4, 4), (0x7b1, 4), (0x7c1, 4), (0x7e3, 4), (0x860, 4), (0x8a4, 4), (0x8a9, 4), (0x8fa, 4), (0x901, 4), (0x906, 4), (0x91b, 4), (0x9ad, 4), (0x9bb, 4), (0x9ff, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x16fb20171afa1f75,
+    },
+    Function {
+        name: "where a body is",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x20c },
+        leaf: false,
+        ranges: &[(0x0, 0x106)],
+        fields: &[(0x2d, 4), (0x32, 4), (0x66, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xa7f6e8b2b3b51fd0,
+    },
+    Function {
+        name: "where a part is in its body",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x21e },
+        leaf: false,
+        ranges: &[(0x0, 0x4b3)],
+        fields: &[(0x55, 4), (0x119, 4), (0x128, 4), (0x45f, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x6897aa30a418e6b3,
+    },
+    Function {
+        name: "the rotation in a matrix",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x541 },
+        leaf: false,
+        ranges: &[(0x0, 0x1b5)],
+        fields: &[(0xd, 4), (0x44, 4), (0x67, 4), (0xb5, 4), (0x10f, 4), (0x1a6, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x49a376bdfcd6c842,
+    },
+    Function {
+        name: "the water of a number",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x7d },
+        leaf: false,
+        ranges: &[(0x0, 0x1a6)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x34fbdea60982a1df,
+    },
+    Function {
+        name: "a creation's body by its number",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x185 },
+        leaf: false,
+        ranges: &[(0x0, 0xd5)],
+        fields: &[(0xb1, 4), (0xd0, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x88ebaa37e48833c7,
+    },
+    Function {
+        name: "a creation's body in the physics by its number",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x19c },
+        leaf: true,
+        ranges: &[(0x0, 0xa2)],
+        fields: &[(0x9d, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x9c6c557e84b8604d,
+    },
+    Function {
+        name: "the water's push on a box",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x76d },
+        leaf: false,
+        ranges: &[(0x0, 0x671)],
+        fields: &[(0x59, 4), (0x72, 4), (0xa9, 4), (0xe5, 4), (0x111, 4), (0x153, 4), (0x1a6, 4), (0x1f2, 4), (0x242, 4), (0x28c, 4), (0x2d6, 4), (0x320, 4), (0x35b, 4), (0x3d1, 4), (0x549, 4), (0x569, 4), (0x57f, 4), (0x589, 4), (0x5a7, 4), (0x5af, 4), (0x5bb, 4), (0x5e0, 4), (0x61d, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x4846f2327fbedb77,
+    },
+    Function {
+        name: "the change of a part's flags",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x7e2 },
+        leaf: false,
+        ranges: &[(0x0, 0x77), (0x77, 0x11), (0x88, 0xc1), (0x149, 0x5), (0x14e, 0x31)],
+        fields: &[(0xb, 4), (0x23, 4), (0x2a, 4), (0x2f, 4), (0x36, 4), (0x95, 4), (0xca, 4), (0x10d, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xfb5f415ea00f7f2b,
+    },
+    Function {
+        name: "a world by its number",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x8a8 },
+        leaf: true,
+        ranges: &[(0x0, 0xba)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0xd765cd4854a70ef3,
+    },
+    Function {
+        name: "the push into an impulse queue",
+        route: Route::CallIn { function: function::WATER_LOOP, offset: 0x91a },
+        leaf: false,
+        ranges: &[(0x0, 0xcd)],
+        fields: &[(0x28, 4), (0x5b, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x9535ab5e369fc054,
+    },
+    Function {
+        name: "btSequentialImpulseConstraintSolver's iterations",
+        route: Route::ByHash,
+        leaf: false,
+        ranges: &[(0x0, 0x10f)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x99cb0a33eef8deb6,
+    },
+    Function {
+        name: "one iteration over a solve's rows",
+        route: Route::HeldSlot { function: function::ROW_ITERATIONS, held_at: 13, slot: 11 },
+        leaf: false,
+        ranges: &[(0x0, 0x2ab), (0x2ab, 0xa8), (0x353, 0x15e), (0x4b1, 0x1b1), (0x662, 0x28)],
+        fields: &[(0x81, 4), (0x2d7, 4), (0x2ef, 4), (0x330, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xb553441b359c37eb,
+    },
+    Function {
+        name: "the setup of a solve's rows",
+        route: Route::HeldSlot { function: function::ROW_ITERATIONS, held_at: 13, slot: 12 },
+        leaf: false,
+        ranges: &[(0x0, 0x3f4)],
+        fields: &[(0x4f, 4), (0xf5, 4), (0x147, 4), (0x1ac, 4), (0x207, 4), (0x24d, 4), (0x2a5, 4), (0x302, 4), (0x355, 4)],
+        based: &[],
+        data: &[],
+        digest: 0x19ced9d5d6366e4c,
+    },
+    Function {
+        name: "the choice of the row functions",
+        route: Route::CallIn { function: function::ROW_SETUP, offset: 0x4e },
+        leaf: false,
+        ranges: &[(0x0, 0x72), (0x72, 0x24), (0x96, 0x8a)],
+        fields: &[(0x7, 4), (0x18, 4), (0x26, 4), (0x3c, 4), (0x4a, 4), (0x58, 4), (0x65, 4), (0xc4, 4), (0xcd, 4), (0xd5, 4), (0xe5, 4), (0xeb, 4), (0xf4, 4), (0x102, 4), (0x110, 4)],
+        based: &[],
+        data: &[],
+        digest: 0xde99bb9651c05410,
+    },
+    Function {
+        name: "the row function with two limits",
+        route: Route::LeaIn { function: function::ROW_FUNCTIONS, offset: 0xff },
+        leaf: false,
+        ranges: &[(0x0, 0x15e)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x08e46a1f2fb76e3d,
+    },
+    Function {
+        name: "the row function with a lower limit",
+        route: Route::LeaIn { function: function::ROW_FUNCTIONS, offset: 0x10d },
+        leaf: false,
+        ranges: &[(0x0, 0x104)],
+        fields: &[],
+        based: &[],
+        data: &[],
+        digest: 0x8c86f612905c0a56,
     },
     Function {
         name: "PhysicsBase::vf1 (the physics step)",
@@ -2289,6 +3241,76 @@ pub(super) mod place {
     pub const CONVEX_PROCESS: Place = Place { function: function::CONVEX_PROCESS, offset: 0x0, len: 0 };
     pub const CONTACT_PROCESSED: Place = Place { function: function::CONTACT_PROCESSED, offset: 0x0, len: 0 };
     pub const BODY_LOOKUP: Place = Place { function: function::BODY_LOOKUP, offset: 0x0, len: 16 };
+    pub const IMPULSE_TURN: Place = Place { function: function::IMPULSE_TURN, offset: 0x0, len: 0 };
+    pub const IMPULSE_TURN_CALL: Place = Place { function: function::IMPULSE_TURN_CALLER, offset: 0xcb, len: 5 };
+    pub const COMPOUND_WALK: Place = Place { function: function::COMPOUND_WALK, offset: 0x0, len: 0 };
+    pub const COMPOUND_WALK_CALL: Place = Place { function: function::COMPOUND_PROCESS, offset: 0x730, len: 5 };
+    pub const COMPOUND_LEAF: Place = Place { function: function::COMPOUND_LEAF, offset: 0x0, len: 0 };
+    pub const COMPOUND_LEAF_CALL: Place = Place { function: function::COMPOUND_WALK, offset: 0x41d, len: 5 };
+    pub const COMPOUND_ADD_CHILD: Place = Place { function: function::COMPOUND_ADD_CHILD, offset: 0x0, len: 0 };
+    pub const COMPOUND_PROCESS: Place = Place { function: function::COMPOUND_PROCESS, offset: 0x0, len: 0 };
+    pub const COMPOUND_MANIFOLDS: Place = Place { function: function::COMPOUND_MANIFOLDS, offset: 0x0, len: 0 };
+    pub const TRIGGER_LOOK: Place = Place { function: function::TRIGGER_LOOK, offset: 0x0, len: 0 };
+    pub const CULL_TASKS_CALL: Place = Place { function: function::CULL_VIEW, offset: 0x59b, len: 5 };
+    pub const CULL_WIDE_LOAD: Place = Place { function: function::CULL_TASKS, offset: 0x11c, len: 7 };
+    pub const CULL_WIDE: Place = Place { function: function::CULL_WIDE, offset: 0x0, len: 0 };
+    pub const CULL_NARROW_LOAD: Place = Place { function: function::CULL_TASKS, offset: 0x171, len: 7 };
+    pub const CULL_NARROW: Place = Place { function: function::CULL_NARROW, offset: 0x0, len: 0 };
+    pub const WATER_LOOP_CALL: Place = Place { function: function::WATER_TICK, offset: 0x111, len: 5 };
+    pub const WATER_LOOP: Place = Place { function: function::WATER_LOOP, offset: 0x0, len: 0 };
+    pub const BODY_TRANSFORM: Place = Place { function: function::BODY_TRANSFORM, offset: 0x0, len: 0 };
+    pub const PART_PLACE: Place = Place { function: function::PART_PLACE, offset: 0x0, len: 0 };
+    pub const MATRIX_ROTATION: Place = Place { function: function::MATRIX_ROTATION, offset: 0x0, len: 0 };
+    pub const RIGID_FIND_CALL: Place = Place { function: function::WATER_LOOP, offset: 0x19c, len: 5 };
+    pub const DENSITIES_READ: Place = Place { function: function::WATER_LOOP, offset: 0x618, len: 7 };
+    pub const PART_FLAGS_CALL: Place = Place { function: function::WATER_LOOP, offset: 0x7e2, len: 5 };
+    pub const WORLDS_READ: Place = Place { function: function::WATER_LOOP, offset: 0x8a1, len: 7 };
+    pub const IMPULSE_PUSH_CALL: Place = Place { function: function::WATER_LOOP, offset: 0x91a, len: 5 };
+    pub const FLAGS_LISTENER_READ: Place = Place { function: function::PART_FLAGS, offset: 0x8, len: 7 };
+    pub const TREE_INSERT_LEAF_CALL: Place = Place { function: function::TREE_INSERT, offset: 0x78, len: 5 };
+    pub const TREE_INSERT_LEAF: Place = Place { function: function::TREE_INSERT_LEAF, offset: 0, len: 0 };
+    pub const SENSOR_SWEEP_CALL: Place = Place { function: function::SENSOR_LOOK, offset: 0x71e, len: 5 };
+    pub const SENSOR_SWEEP: Place = Place { function: function::SENSOR_SWEEP, offset: 0x0, len: 0 };
+    pub const SWEEP_STEP: Place = Place { function: function::SWEEP_STEP, offset: 0x0, len: 0 };
+    pub const RIGID_MADE: Place = Place { function: function::RIGID_MADE, offset: 0x0, len: 0 };
+    pub const OBJECT_VTABLE_LEA: Place = Place { function: function::OBJECT_MADE, offset: 0x0, len: 7 };
+    pub const BODY_ARGUMENT_CALL: Place = Place { function: function::GET_SHAPES, offset: 0x66, len: 5 };
+    pub const BODY_ARGUMENT: Place = Place { function: function::BODY_ARGUMENT, offset: 0x0, len: 0 };
+    pub const LIFTABLE: Place = Place { function: function::LIFTABLE, offset: 0x0, len: 0 };
+    pub const SHAPE_FLAGS: Place = Place { function: function::SHAPE_FLAGS, offset: 0x0, len: 0 };
+    pub const LIFT_PLACE_ASKED: Place = Place { function: function::PUT_ON_LIFT, offset: 0x1d3, len: 5 };
+    pub const LIFT_PLACE: Place = Place { function: function::LIFT_PLACE, offset: 0x0, len: 0 };
+    pub const BOXES_MEET_CALL: Place = Place { function: function::LIFT_PLACE, offset: 0x1c4, len: 5 };
+    pub const BOX_TURNED: Place = Place { function: function::BOX_TURNED, offset: 0x0, len: 0 };
+    pub const CREATION_BODIES_CALL: Place = Place { function: function::LIFT_PLACE, offset: 0x5a, len: 5 };
+    pub const CREATION_BODIES: Place = Place { function: function::CREATION_BODIES, offset: 0x0, len: 0 };
+    pub const CONTACT_PAIR_CALL: Place = Place { function: function::CONTACT_VISIT, offset: 0x3a, len: 5 };
+    pub const CONTACT_PAIR: Place = Place { function: function::CONTACT_PAIR, offset: 0x0, len: 0 };
+    pub const CELL_ADD_CALL: Place = Place { function: function::SHAPE_CELLS, offset: 0x146, len: 5 };
+    pub const CELL_ADD: Place = Place { function: function::CELL_ADD, offset: 0x0, len: 0 };
+    pub const CELL_HASH: Place = Place { function: function::CELL_HASH, offset: 0x0, len: 0 };
+    pub const CELL_FIND: Place = Place { function: function::CELL_FIND, offset: 0x0, len: 0 };
+    pub const CELL_PUSH: Place = Place { function: function::CELL_PUSH, offset: 0x0, len: 0 };
+    pub const CELL_MARK: Place = Place { function: function::CELL_MARK, offset: 0x0, len: 0 };
+    pub const THRUSTER_RAY_CALL: Place = Place { function: function::THRUSTER_STEP, offset: 0xaa6, len: 5 };
+    pub const PHYSICS_RAY: Place = Place { function: function::PHYSICS_RAY, offset: 0x0, len: 0 };
+    pub const EFFECT_PLAYS: Place = Place { function: function::EFFECT_PLAYS, offset: 0x0, len: 0 };
+    pub const LISTS_CALL: Place = Place { function: function::PART_LISTS, offset: 0x191, len: 5 };
+    pub const LIST_CALL: Place = Place { function: function::LIST_TASK, offset: 0x29, len: 5 };
+    pub const LIST_PARTS: Place = Place { function: function::LIST_PARTS, offset: 0x0, len: 0 };
+    pub const RESERVE_MARK_CALL: Place = Place { function: function::PART_LEVEL, offset: 0x116, len: 5 };
+    pub const SHOWN_MARK_CALL: Place = Place { function: function::PART_LEVEL, offset: 0x1b6, len: 5 };
+    pub const LEVEL_MARK: Place = Place { function: function::LEVEL_MARK, offset: 0x0, len: 0 };
+    pub const FIRST_WALK_CALL: Place = Place { function: function::CONTROLLER_WALKS, offset: 0xa7, len: 5 };
+    pub const LAST_WALK_CALL: Place = Place { function: function::CONTROLLER_WALKS, offset: 0xc4, len: 5 };
+    pub const CONTROLLER_WALK: Place = Place { function: function::CONTROLLER_WALK, offset: 0x0, len: 0 };
+    pub const BODY_PLACE: Place = Place { function: function::BODY_PLACE, offset: 0x0, len: 0 };
+    pub const EFFECT_DRAWN: Place = Place { function: function::EFFECT_DRAWN, offset: 0x0, len: 0 };
+    pub const WELD_FLAGS_CALL: Place = Place { function: function::WELD_AIM, offset: 0x1a8, len: 5 };
+    pub const ROW_ITERATIONS: Place = Place { function: function::ROW_ITERATIONS, offset: 0x0, len: 0 };
+    pub const ROW_BOTH_LIMITS: Place = Place { function: function::ROW_BOTH_LIMITS, offset: 0x0, len: 0 };
+    pub const ROW_LOWER_LIMIT: Place = Place { function: function::ROW_LOWER_LIMIT, offset: 0x0, len: 0 };
+    pub const TRIGGERS_READ: Place = Place { function: function::PHYSICS_STEP, offset: 0xabf, len: 7 };
     pub const WORLD_LEVEL_READ: Place = Place { function: function::PHYSICS_STEP, offset: 0xc1c, len: 6 };
     pub const WORLD_DROP: Place = Place { function: function::PHYSICS_STEP, offset: 0xc22, len: 0 };
     pub const WORLD_SKIP: Place = Place { function: function::PHYSICS_STEP, offset: 0xc4a, len: 0 };
@@ -2474,7 +3496,7 @@ pub(super) mod place {
 
 /// Every place with its name in the known table (`build::known`).
 #[cfg(test)]
-pub(super) const ALL: [(&str, super::model::Place); 219] = [
+pub(super) const ALL: [(&str, super::model::Place); 289] = [
     ("solveMLCP", place::SOLVE_MLCP),
     ("copyLowerToUpperTriangle entry", place::COPY_LOWER_TO_UPPER),
     ("formation site", place::FORMATION),
@@ -2513,6 +3535,76 @@ pub(super) const ALL: [(&str, super::model::Place); 219] = [
     ("convex-convex processCollision", place::CONVEX_PROCESS),
     ("contact-processed callback", place::CONTACT_PROCESSED),
     ("body lookup by id", place::BODY_LOOKUP),
+    ("impulse queue turn", place::IMPULSE_TURN),
+    ("impulse queue turn call", place::IMPULSE_TURN_CALL),
+    ("compound walk", place::COMPOUND_WALK),
+    ("compound walk call", place::COMPOUND_WALK_CALL),
+    ("compound leaf function", place::COMPOUND_LEAF),
+    ("compound leaf call", place::COMPOUND_LEAF_CALL),
+    ("compound child add", place::COMPOUND_ADD_CHILD),
+    ("compound process", place::COMPOUND_PROCESS),
+    ("compound manifolds", place::COMPOUND_MANIFOLDS),
+    ("trigger look", place::TRIGGER_LOOK),
+    ("part cull tasks call", place::CULL_TASKS_CALL),
+    ("wide part cull load", place::CULL_WIDE_LOAD),
+    ("wide part cull", place::CULL_WIDE),
+    ("narrow part cull load", place::CULL_NARROW_LOAD),
+    ("narrow part cull", place::CULL_NARROW),
+    ("water loop call", place::WATER_LOOP_CALL),
+    ("water loop", place::WATER_LOOP),
+    ("body transform", place::BODY_TRANSFORM),
+    ("part place", place::PART_PLACE),
+    ("matrix rotation", place::MATRIX_ROTATION),
+    ("water body call", place::RIGID_FIND_CALL),
+    ("water densities read", place::DENSITIES_READ),
+    ("water flags call", place::PART_FLAGS_CALL),
+    ("water worlds read", place::WORLDS_READ),
+    ("water push call", place::IMPULSE_PUSH_CALL),
+    ("flags listener read", place::FLAGS_LISTENER_READ),
+    ("tree insert leaf call", place::TREE_INSERT_LEAF_CALL),
+    ("tree insert leaf", place::TREE_INSERT_LEAF),
+    ("sensor sweep call", place::SENSOR_SWEEP_CALL),
+    ("sensor sweep", place::SENSOR_SWEEP),
+    ("sensor sweep step", place::SWEEP_STEP),
+    ("rigid body made", place::RIGID_MADE),
+    ("collision object vtable", place::OBJECT_VTABLE_LEA),
+    ("script body argument call", place::BODY_ARGUMENT_CALL),
+    ("script body argument", place::BODY_ARGUMENT),
+    ("script shape liftable", place::LIFTABLE),
+    ("shape flags", place::SHAPE_FLAGS),
+    ("lift place asked", place::LIFT_PLACE_ASKED),
+    ("lift place", place::LIFT_PLACE),
+    ("lift place boxes meet", place::BOXES_MEET_CALL),
+    ("lift place box turned", place::BOX_TURNED),
+    ("creation bodies call", place::CREATION_BODIES_CALL),
+    ("creation bodies", place::CREATION_BODIES),
+    ("contact pair call", place::CONTACT_PAIR_CALL),
+    ("contact pair", place::CONTACT_PAIR),
+    ("cell add call", place::CELL_ADD_CALL),
+    ("cell add", place::CELL_ADD),
+    ("cell hash", place::CELL_HASH),
+    ("cell find", place::CELL_FIND),
+    ("cell push", place::CELL_PUSH),
+    ("cell mark", place::CELL_MARK),
+    ("thruster ray call", place::THRUSTER_RAY_CALL),
+    ("physics ray", place::PHYSICS_RAY),
+    ("effect plays", place::EFFECT_PLAYS),
+    ("texture mark lists call", place::LISTS_CALL),
+    ("texture mark list call", place::LIST_CALL),
+    ("texture mark list", place::LIST_PARTS),
+    ("texture mark first call", place::RESERVE_MARK_CALL),
+    ("texture mark last call", place::SHOWN_MARK_CALL),
+    ("texture mark", place::LEVEL_MARK),
+    ("light place first walk", place::FIRST_WALK_CALL),
+    ("light place last walk", place::LAST_WALK_CALL),
+    ("light place walk", place::CONTROLLER_WALK),
+    ("light place body", place::BODY_PLACE),
+    ("light place drawn", place::EFFECT_DRAWN),
+    ("weld aim flags call", place::WELD_FLAGS_CALL),
+    ("row iterations", place::ROW_ITERATIONS),
+    ("row function with two limits", place::ROW_BOTH_LIMITS),
+    ("row function with a lower limit", place::ROW_LOWER_LIMIT),
+    ("triggers read", place::TRIGGERS_READ),
     ("world level read", place::WORLD_LEVEL_READ),
     ("world drop", place::WORLD_DROP),
     ("world skip", place::WORLD_SKIP),

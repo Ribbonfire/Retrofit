@@ -106,7 +106,11 @@ pub use size_row::{
     ROW_ALIGN, ROW_HEIGHT, ROW_LEFT, ROW_STEP, ROW_TOP, ROW_WIDTH, SizeRowSites, rows,
 };
 pub use stack::{
-    BodyIndexSites, ManifoldSites, TreePairSites, TriggerContactSites, TriggerPairSites,
+    BodyIndexSites, BodyVtable, BuoyancySites, CellSearchSites, IgnoredTouchSites,
+    ImpulseQueueSites, LiftAimSites, LiftPlaceSites, LightPlaceSites, ManifoldSites, PartCullSites,
+    RowSolveSites, SensorKeepSites, TextureMarkSites, ThrusterRaySites, TreeInsertSites,
+    TreePairSites, TriggerContactSites, TriggerOnceSites, TriggerPairSites, TriggerWalkSites,
+    WeldAimSites,
 };
 #[cfg(test)]
 pub use tile_builder::TILE_EDITOR_LOAD_SLOT;

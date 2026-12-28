@@ -1,13 +1,29 @@
-//! The stack of physics levers and its stats line. Each installed lever writes its part of the line from its own
+//! The stats line of the speed-ups beside the solver. Each installed lever writes its part of the line from its own
 //! counters.
 
 use super::body::{BODY, BodySnapshot};
 use super::body_index::{BODY_INDEX, BodyIndexSnapshot};
+use super::buoyancy::{BUOYANCY, BuoyancySnapshot};
+use super::cell_search::{CELL_SEARCH, CellSearchSnapshot};
+use super::ignored_touch::{IGNORED_TOUCH, IgnoredTouchSnapshot};
+use super::impulse_queue::{IMPULSE_QUEUE, ImpulseQueueSnapshot};
+use super::lift_aim::{LIFT_AIM, LiftAimSnapshot};
+use super::lift_place::{LIFT_PLACE, LiftPlaceSnapshot};
+use super::light_place::{LIGHT_PLACE, LightPlaceSnapshot};
 use super::manifolds::{MANIFOLDS, ManifoldSnapshot};
+use super::part_cull::{PART_CULL, PartCullSnapshot};
+use super::row_solve::{ROW_SOLVE, RowSolveSnapshot};
+use super::sensor_keep::{SENSOR_KEEP, SensorKeepSnapshot};
 use super::split::{SPLIT, SplitSnapshot};
+use super::texture_mark::{TEXTURE_MARK, TextureMarkSnapshot};
+use super::thruster_ray::{THRUSTER_RAY, ThrusterRaySnapshot};
+use super::tree_insert::{TREE_INSERT, TreeInsertSnapshot};
 use super::tree_pairs::{TREE_PAIRS, TreePairSnapshot};
 use super::trigger_contacts::{TRIGGER_CONTACTS, TriggerContactSnapshot};
+use super::trigger_once::{TRIGGER_ONCE, TriggerOnceSnapshot};
 use super::trigger_pairs::{TRIGGER_PAIRS, TriggerPairSnapshot};
+use super::trigger_walk::{TRIGGER_WALK, TriggerWalkSnapshot};
+use super::weld_aim::{WELD_AIM, WeldAimSnapshot};
 use crate::config::LeverMode;
 
 /// The installed levers, each with its mode.
@@ -18,6 +34,22 @@ pub struct Levers {
     pub trigger_contacts: Option<LeverMode>,
     pub trigger_pairs: Option<LeverMode>,
     pub body_index: Option<LeverMode>,
+    pub impulse_queue: Option<LeverMode>,
+    pub trigger_walk: Option<LeverMode>,
+    pub trigger_once: Option<LeverMode>,
+    pub part_cull: Option<LeverMode>,
+    pub buoyancy: Option<LeverMode>,
+    pub tree_insert: Option<LeverMode>,
+    pub sensor_keep: Option<LeverMode>,
+    pub lift_aim: Option<LeverMode>,
+    pub lift_place: Option<LeverMode>,
+    pub ignored_touch: Option<LeverMode>,
+    pub cell_search: Option<LeverMode>,
+    pub thruster_ray: Option<LeverMode>,
+    pub texture_mark: Option<LeverMode>,
+    pub light_place: Option<LeverMode>,
+    pub weld_aim: Option<LeverMode>,
+    pub row_solve: Option<LeverMode>,
     pub split: Option<LeverMode>,
     pub body: Option<LeverMode>,
 }
@@ -29,6 +61,22 @@ impl Levers {
             || self.trigger_contacts.is_some()
             || self.trigger_pairs.is_some()
             || self.body_index.is_some()
+            || self.impulse_queue.is_some()
+            || self.trigger_walk.is_some()
+            || self.trigger_once.is_some()
+            || self.part_cull.is_some()
+            || self.buoyancy.is_some()
+            || self.tree_insert.is_some()
+            || self.sensor_keep.is_some()
+            || self.lift_aim.is_some()
+            || self.lift_place.is_some()
+            || self.ignored_touch.is_some()
+            || self.cell_search.is_some()
+            || self.thruster_ray.is_some()
+            || self.texture_mark.is_some()
+            || self.light_place.is_some()
+            || self.weld_aim.is_some()
+            || self.row_solve.is_some()
             || self.split.is_some()
             || self.body.is_some()
     }
@@ -42,6 +90,22 @@ pub struct StackSnapshot {
     trigger_contacts: TriggerContactSnapshot,
     trigger_pairs: TriggerPairSnapshot,
     body_index: BodyIndexSnapshot,
+    impulse_queue: ImpulseQueueSnapshot,
+    trigger_walk: TriggerWalkSnapshot,
+    trigger_once: TriggerOnceSnapshot,
+    part_cull: PartCullSnapshot,
+    buoyancy: BuoyancySnapshot,
+    tree_insert: TreeInsertSnapshot,
+    sensor_keep: SensorKeepSnapshot,
+    lift_aim: LiftAimSnapshot,
+    lift_place: LiftPlaceSnapshot,
+    ignored_touch: IgnoredTouchSnapshot,
+    cell_search: CellSearchSnapshot,
+    thruster_ray: ThrusterRaySnapshot,
+    texture_mark: TextureMarkSnapshot,
+    light_place: LightPlaceSnapshot,
+    weld_aim: WeldAimSnapshot,
+    row_solve: RowSolveSnapshot,
     split: SplitSnapshot,
     body: BodySnapshot,
 }
@@ -53,6 +117,22 @@ pub fn stack_snapshot() -> StackSnapshot {
         trigger_contacts: TRIGGER_CONTACTS.snapshot(),
         trigger_pairs: TRIGGER_PAIRS.snapshot(),
         body_index: BODY_INDEX.snapshot(),
+        impulse_queue: IMPULSE_QUEUE.snapshot(),
+        trigger_walk: TRIGGER_WALK.snapshot(),
+        trigger_once: TRIGGER_ONCE.snapshot(),
+        part_cull: PART_CULL.snapshot(),
+        buoyancy: BUOYANCY.snapshot(),
+        tree_insert: TREE_INSERT.snapshot(),
+        sensor_keep: SENSOR_KEEP.snapshot(),
+        lift_aim: LIFT_AIM.snapshot(),
+        lift_place: LIFT_PLACE.snapshot(),
+        ignored_touch: IGNORED_TOUCH.snapshot(),
+        cell_search: CELL_SEARCH.snapshot(),
+        thruster_ray: THRUSTER_RAY.snapshot(),
+        texture_mark: TEXTURE_MARK.snapshot(),
+        light_place: LIGHT_PLACE.snapshot(),
+        weld_aim: WELD_AIM.snapshot(),
+        row_solve: ROW_SOLVE.snapshot(),
         split: SPLIT.snapshot(),
         body: BODY.snapshot(),
     }
@@ -70,6 +150,26 @@ impl StackSnapshot {
                 .trigger_pairs
                 .map(|mode| self.trigger_pairs.part(mode)),
             levers.body_index.map(|mode| self.body_index.part(mode)),
+            levers
+                .impulse_queue
+                .map(|mode| self.impulse_queue.part(mode)),
+            levers.trigger_walk.map(|mode| self.trigger_walk.part(mode)),
+            levers.trigger_once.map(|mode| self.trigger_once.part(mode)),
+            levers.part_cull.map(|mode| self.part_cull.part(mode)),
+            levers.buoyancy.map(|mode| self.buoyancy.part(mode)),
+            levers.tree_insert.map(|mode| self.tree_insert.part(mode)),
+            levers.sensor_keep.map(|mode| self.sensor_keep.part(mode)),
+            levers.lift_aim.map(|mode| self.lift_aim.part(mode)),
+            levers.lift_place.map(|mode| self.lift_place.part(mode)),
+            levers
+                .ignored_touch
+                .map(|mode| self.ignored_touch.part(mode)),
+            levers.cell_search.map(|mode| self.cell_search.part(mode)),
+            levers.thruster_ray.map(|mode| self.thruster_ray.part(mode)),
+            levers.texture_mark.map(|mode| self.texture_mark.part(mode)),
+            levers.light_place.map(|mode| self.light_place.part(mode)),
+            levers.weld_aim.map(|mode| self.weld_aim.part(mode)),
+            levers.row_solve.map(|mode| self.row_solve.part(mode)),
             levers.split.map(|mode| self.split.part(mode)),
             levers.body.map(|mode| self.body.part(mode)),
         ]

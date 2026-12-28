@@ -38,6 +38,22 @@ pub fn assemble(image: &Image, found: &[Result<Accepted, Why>]) -> Discovery {
         trigger_contacts: places.trigger_contacts(),
         trigger_pairs: places.trigger_pairs(),
         body_index: places.body_index(),
+        impulse_queue: places.impulse_queue(),
+        trigger_walk: places.trigger_walk(),
+        trigger_once: places.trigger_once(),
+        part_cull: places.part_cull(),
+        buoyancy: places.buoyancy(),
+        tree_insert: places.tree_insert(),
+        sensor_keep: places.sensor_keep(),
+        lift_aim: places.lift_aim(),
+        lift_place: places.lift_place(),
+        ignored_touch: places.ignored_touch(),
+        cell_search: places.cell_search(),
+        thruster_ray: places.thruster_ray(),
+        texture_mark: places.texture_mark(),
+        light_place: places.light_place(),
+        weld_aim: places.weld_aim(),
+        row_solve: places.row_solve(),
         level_hold: places.level_hold(),
         page_rows: places.page_rows(),
         display_page: places.display_page(),
@@ -81,6 +97,13 @@ impl Places<'_> {
         })?;
         self.inside(".data", rva, POINTER_LEN, POINTER_LEN, what)?;
         Ok(rva)
+    }
+
+    // The read of a manager's instance pointer, after checking that the pointer lies in .data.
+    fn pointer_read(&self, place: Place, what: &'static str) -> Result<Site, Missing> {
+        let read = self.site(place)?;
+        self.instance(&read, what)?;
+        Ok(read)
     }
 
     // Checks that `len` bytes at `rva` lie in `section` and that `rva` is aligned to `align`.

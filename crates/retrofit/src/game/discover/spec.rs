@@ -75,7 +75,7 @@ pub struct SpecPlace {
 
 const DISPATCHER: &str = ".?AVParallelDispatcher@@";
 
-pub const FUNCTIONS: [SpecFunction; 203] = [
+pub static FUNCTIONS: [SpecFunction; 289] = [
     SpecFunction {
         name: "btDantzigSolver::solveMLCP",
         ident: "SOLVE_MLCP",
@@ -325,6 +325,679 @@ pub const FUNCTIONS: [SpecFunction; 203] = [
         ident: "BODY_LOOKUP",
         hop: Hop::ByHash {
             seed: "body lookup by id",
+        },
+    },
+    SpecFunction {
+        name: "the turn of the world's impulse queues",
+        ident: "IMPULSE_TURN",
+        hop: Hop::ByHash {
+            seed: "impulse queue turn",
+        },
+    },
+    SpecFunction {
+        name: "the update that turns every world's impulse queues",
+        ident: "IMPULSE_TURN_CALLER",
+        hop: Hop::SingleCallerOf {
+            function: "IMPULSE_TURN",
+            call_at: 0xcb,
+        },
+    },
+    SpecFunction {
+        name: "the impulse deque's move",
+        ident: "IMPULSE_MOVE",
+        hop: Hop::CallIn {
+            function: "IMPULSE_TURN",
+            offset: 0x99,
+        },
+    },
+    SpecFunction {
+        name: "the impulse deque's clearing",
+        ident: "IMPULSE_CLEAR",
+        hop: Hop::CallIn {
+            function: "IMPULSE_MOVE",
+            offset: 0x15,
+        },
+    },
+    SpecFunction {
+        name: "btCompoundCollisionAlgorithm::processCollision",
+        ident: "COMPOUND_PROCESS",
+        hop: Hop::ByHash {
+            seed: "compound walk call",
+        },
+    },
+    SpecFunction {
+        name: "the compound's walk over its children",
+        ident: "COMPOUND_WALK",
+        hop: Hop::CallIn {
+            function: "COMPOUND_PROCESS",
+            offset: 0x730,
+        },
+    },
+    SpecFunction {
+        name: "btCompoundLeafCallback::ProcessChildShape",
+        ident: "COMPOUND_LEAF",
+        hop: Hop::CallIn {
+            function: "COMPOUND_WALK",
+            offset: 0x41d,
+        },
+    },
+    SpecFunction {
+        name: "btCompoundShape::addChildShape",
+        ident: "COMPOUND_ADD_CHILD",
+        hop: Hop::ByHash {
+            seed: "compound child add",
+        },
+    },
+    SpecFunction {
+        name: "btDbvt::insert",
+        ident: "TREE_INSERT",
+        hop: Hop::CallIn {
+            function: "COMPOUND_ADD_CHILD",
+            offset: 0xff,
+        },
+    },
+    SpecFunction {
+        name: "insertleaf (btDbvt)",
+        ident: "TREE_INSERT_LEAF",
+        hop: Hop::CallIn {
+            function: "TREE_INSERT",
+            offset: 0x78,
+        },
+    },
+    SpecFunction {
+        name: "a sensor's look",
+        ident: "SENSOR_LOOK",
+        hop: Hop::RttiSlot {
+            class: ".?AVSensorController@@",
+            slot: 38,
+        },
+    },
+    SpecFunction {
+        name: "a sensor's hit",
+        ident: "SENSOR_HIT",
+        hop: Hop::RttiSlot {
+            class: ".?AVSensorIgnoreShapeConvexResultCallback@@",
+            slot: 2,
+        },
+    },
+    SpecFunction {
+        name: "convexSweepTest (btCollisionWorld)",
+        ident: "SENSOR_SWEEP",
+        hop: Hop::CallIn {
+            function: "SENSOR_LOOK",
+            offset: 0x71e,
+        },
+    },
+    SpecFunction {
+        name: "btSingleSweepCallback::process",
+        ident: "SWEEP_STEP",
+        hop: Hop::ByHash {
+            seed: "sensor sweep step",
+        },
+    },
+    SpecFunction {
+        name: "btDbvtBroadphase::createProxy",
+        ident: "PROXY_CREATE",
+        hop: Hop::RttiSlot {
+            class: ".?AVbtDbvtBroadphase2@@",
+            slot: 1,
+        },
+    },
+    SpecFunction {
+        name: "btCollisionObject::setCollisionShape",
+        ident: "SHAPE_SET",
+        hop: Hop::RttiSlot {
+            class: ".?AVbtRigidBody@@",
+            slot: 1,
+        },
+    },
+    SpecFunction {
+        name: "btRigidBody::btRigidBody",
+        ident: "RIGID_MADE",
+        hop: Hop::ByHash {
+            seed: "rigid body made",
+        },
+    },
+    SpecFunction {
+        name: "btCollisionObject::btCollisionObject",
+        ident: "OBJECT_MADE",
+        hop: Hop::CallIn {
+            function: "RIGID_MADE",
+            offset: 0x15,
+        },
+    },
+    SpecFunction {
+        name: "getShapes (a body's, for scripts)",
+        ident: "GET_SHAPES",
+        hop: Hop::ByHash {
+            seed: "script body argument call",
+        },
+    },
+    SpecFunction {
+        name: "a script function's body",
+        ident: "BODY_ARGUMENT",
+        hop: Hop::CallIn {
+            function: "GET_SHAPES",
+            offset: 0x66,
+        },
+    },
+    SpecFunction {
+        name: "liftable (a shape's, for scripts)",
+        ident: "LIFTABLE",
+        hop: Hop::ByHash {
+            seed: "script shape liftable",
+        },
+    },
+    SpecFunction {
+        name: "a script function's shape",
+        ident: "SHAPE_ARGUMENT",
+        hop: Hop::CallIn {
+            function: "LIFTABLE",
+            offset: 0x55,
+        },
+    },
+    SpecFunction {
+        name: "a shape's flags",
+        ident: "SHAPE_FLAGS",
+        hop: Hop::CallIn {
+            function: "LIFTABLE",
+            offset: 0x65,
+        },
+    },
+    SpecFunction {
+        name: "a shape's body",
+        ident: "SHAPE_BODY",
+        hop: Hop::CallIn {
+            function: "SHAPE_FLAGS",
+            offset: 0x2c,
+        },
+    },
+    SpecFunction {
+        name: "a flag of a kind of part",
+        ident: "KIND_FLAG",
+        hop: Hop::CallIn {
+            function: "SHAPE_FLAGS",
+            offset: 0x15e,
+        },
+    },
+    SpecFunction {
+        name: "a body on the lift",
+        ident: "PUT_ON_LIFT",
+        hop: Hop::ByHash {
+            seed: "lift place asked",
+        },
+    },
+    SpecFunction {
+        name: "whether the lift holds a creation",
+        ident: "LIFT_PLACE",
+        hop: Hop::ByHash { seed: "lift place" },
+    },
+    SpecFunction {
+        name: "a creation's bodies",
+        ident: "CREATION_BODIES",
+        hop: Hop::CallIn {
+            function: "LIFT_PLACE",
+            offset: 0x5a,
+        },
+    },
+    SpecFunction {
+        name: "a shape's box, turned",
+        ident: "BOX_TURNED",
+        hop: Hop::CallIn {
+            function: "LIFT_PLACE",
+            offset: 0x19a,
+        },
+    },
+    SpecFunction {
+        name: "a set of bodies freed",
+        ident: "BODIES_FREED",
+        hop: Hop::CallIn {
+            function: "LIFT_PLACE",
+            offset: 0x26c,
+        },
+    },
+    SpecFunction {
+        name: "PenetrationAnyContactResultCallback::addSingleResult",
+        ident: "ANY_CONTACT",
+        hop: Hop::RttiSlot {
+            class: ".?AVPenetrationAnyContactResultCallback@@",
+            slot: 2,
+        },
+    },
+    SpecFunction {
+        name: "what visits the things a question whether something touches meets",
+        ident: "CONTACT_VISIT",
+        hop: Hop::ByHash {
+            seed: "contact visit",
+        },
+    },
+    SpecFunction {
+        name: "btCollisionWorld::contactPairTest",
+        ident: "CONTACT_PAIR",
+        hop: Hop::CallIn {
+            function: "CONTACT_VISIT",
+            offset: 0x3a,
+        },
+    },
+    SpecFunction {
+        name: "a shape put into the squares it meets",
+        ident: "SHAPE_CELLS",
+        hop: Hop::ByHash {
+            seed: "cell add call",
+        },
+    },
+    SpecFunction {
+        name: "a shape put into one square",
+        ident: "CELL_ADD",
+        hop: Hop::CallIn {
+            function: "SHAPE_CELLS",
+            offset: 0x146,
+        },
+    },
+    SpecFunction {
+        name: "the hash of a square",
+        ident: "CELL_HASH",
+        hop: Hop::CallIn {
+            function: "CELL_ADD",
+            offset: 0x2c,
+        },
+    },
+    SpecFunction {
+        name: "the search for a square",
+        ident: "CELL_FIND",
+        hop: Hop::CallIn {
+            function: "CELL_ADD",
+            offset: 0x3b,
+        },
+    },
+    SpecFunction {
+        name: "a shape put at the end of a square's list",
+        ident: "CELL_PUSH",
+        hop: Hop::CallIn {
+            function: "CELL_ADD",
+            offset: 0x80,
+        },
+    },
+    SpecFunction {
+        name: "a square marked as changed",
+        ident: "CELL_MARK",
+        hop: Hop::CallIn {
+            function: "CELL_ADD",
+            offset: 0x91,
+        },
+    },
+    SpecFunction {
+        name: "ThrusterController::vf38",
+        ident: "THRUSTER_STEP",
+        hop: Hop::RttiSlot {
+            class: ".?AVThrusterController@@",
+            slot: 38,
+        },
+    },
+    SpecFunction {
+        name: "a ray through the world",
+        ident: "PHYSICS_RAY",
+        hop: Hop::CallIn {
+            function: "THRUSTER_STEP",
+            offset: 0xaa6,
+        },
+    },
+    SpecFunction {
+        name: "whether an effect plays",
+        ident: "EFFECT_PLAYS",
+        hop: Hop::CallIn {
+            function: "THRUSTER_STEP",
+            offset: 0x438,
+        },
+    },
+    SpecFunction {
+        name: "the lists of the parts in sight",
+        ident: "PART_LISTS",
+        hop: Hop::ByHash {
+            seed: "texture mark lists call",
+        },
+    },
+    SpecFunction {
+        name: "the three tasks that make a list",
+        ident: "LIST_TASKS",
+        hop: Hop::CallIn {
+            function: "PART_LISTS",
+            offset: 0x191,
+        },
+    },
+    SpecFunction {
+        name: "a list's task",
+        ident: "LIST_TASK",
+        hop: Hop::LeaIn {
+            function: "LIST_TASKS",
+            offset: 0xca,
+        },
+    },
+    SpecFunction {
+        name: "a list of the parts in sight",
+        ident: "LIST_PARTS",
+        hop: Hop::CallIn {
+            function: "LIST_TASK",
+            offset: 0x29,
+        },
+    },
+    SpecFunction {
+        name: "the level of detail of a part",
+        ident: "PART_LEVEL",
+        hop: Hop::CallIn {
+            function: "LIST_PARTS",
+            offset: 0x144,
+        },
+    },
+    SpecFunction {
+        name: "a level of detail marked as used",
+        ident: "LEVEL_MARK",
+        hop: Hop::CallIn {
+            function: "PART_LEVEL",
+            offset: 0x116,
+        },
+    },
+    SpecFunction {
+        name: "a mesh marked as used",
+        ident: "MESH_MARK",
+        hop: Hop::CallIn {
+            function: "LEVEL_MARK",
+            offset: 0x3a,
+        },
+    },
+    SpecFunction {
+        name: "the walks over the controllers of each world",
+        ident: "CONTROLLER_WALKS",
+        hop: Hop::ByHash {
+            seed: "light place first walk",
+        },
+    },
+    SpecFunction {
+        name: "the walk over the controllers of a world",
+        ident: "CONTROLLER_WALK",
+        hop: Hop::CallIn {
+            function: "CONTROLLER_WALKS",
+            offset: 0xa7,
+        },
+    },
+    SpecFunction {
+        name: "LightController::vf37",
+        ident: "LAMP_STEP",
+        hop: Hop::RttiSlot {
+            class: ".?AVLightController@@",
+            slot: 37,
+        },
+    },
+    SpecFunction {
+        name: "SpotLightController::vf37",
+        ident: "HEADLIGHT_STEP",
+        hop: Hop::RttiSlot {
+            class: ".?AVSpotLightController@@",
+            slot: 37,
+        },
+    },
+    SpecFunction {
+        name: "a part's body",
+        ident: "PART_BODY",
+        hop: Hop::CallIn {
+            function: "LAMP_STEP",
+            offset: 0x71,
+        },
+    },
+    SpecFunction {
+        name: "the place of a body",
+        ident: "BODY_PLACE",
+        hop: Hop::CallIn {
+            function: "LAMP_STEP",
+            offset: 0xde,
+        },
+    },
+    SpecFunction {
+        name: "the place of a part in its body",
+        ident: "PART_IN_BODY",
+        hop: Hop::CallIn {
+            function: "LAMP_STEP",
+            offset: 0xee,
+        },
+    },
+    SpecFunction {
+        name: "an effect told its point",
+        ident: "EFFECT_POINT",
+        hop: Hop::CallIn {
+            function: "LAMP_STEP",
+            offset: 0x431,
+        },
+    },
+    SpecFunction {
+        name: "an effect told its turn",
+        ident: "EFFECT_TURN",
+        hop: Hop::CallIn {
+            function: "LAMP_STEP",
+            offset: 0x45d,
+        },
+    },
+    SpecFunction {
+        name: "an effect's place read by what draws it",
+        ident: "EFFECT_DRAWN",
+        hop: Hop::ByHash {
+            seed: "light place drawn",
+        },
+    },
+    SpecFunction {
+        name: "what the weld tool finds of a creation it points at",
+        ident: "WELD_AIM",
+        hop: Hop::ByHash {
+            seed: "weld aim flags call",
+        },
+    },
+    SpecFunction {
+        name: "btCompoundCollisionAlgorithm::getAllContactManifolds",
+        ident: "COMPOUND_MANIFOLDS",
+        hop: Hop::HeldSlot {
+            function: "COMPOUND_PROCESS",
+            held_at: PROCESS_SLOT,
+            slot: MANIFOLDS_SLOT,
+        },
+    },
+    SpecFunction {
+        name: "the look at what each trigger holds",
+        ident: "TRIGGER_LOOK",
+        hop: Hop::ByHash {
+            seed: "trigger look",
+        },
+    },
+    SpecFunction {
+        name: "the cull of a view",
+        ident: "CULL_VIEW",
+        hop: Hop::ByHash {
+            seed: "part cull tasks call",
+        },
+    },
+    // Not found by its own hash: another class has a function for its tasks that differs from this one only in
+    // addresses.
+    SpecFunction {
+        name: "the cull's three tasks",
+        ident: "CULL_TASKS",
+        hop: Hop::CallIn {
+            function: "CULL_VIEW",
+            offset: 0x59b,
+        },
+    },
+    SpecFunction {
+        name: "the cull of the wide groups (its task)",
+        ident: "CULL_WIDE",
+        hop: Hop::LeaIn {
+            function: "CULL_TASKS",
+            offset: 0x11c,
+        },
+    },
+    SpecFunction {
+        name: "the cull of the wide groups' parts",
+        ident: "CULL_WIDE_PARTS",
+        hop: Hop::JumpIn {
+            function: "CULL_WIDE",
+            offset: 0x4,
+        },
+    },
+    SpecFunction {
+        name: "the cull of the narrow groups (its task)",
+        ident: "CULL_NARROW",
+        hop: Hop::LeaIn {
+            function: "CULL_TASKS",
+            offset: 0x171,
+        },
+    },
+    SpecFunction {
+        name: "the cull of the narrow groups' parts",
+        ident: "CULL_NARROW_PARTS",
+        hop: Hop::JumpIn {
+            function: "CULL_NARROW",
+            offset: 0x4,
+        },
+    },
+    SpecFunction {
+        name: "AreaTriggerManager::vf1 (its tick)",
+        ident: "WATER_TICK",
+        hop: Hop::RttiSlot {
+            class: ".?AVAreaTriggerManager@@",
+            slot: 1,
+        },
+    },
+    SpecFunction {
+        name: "the loop over the parts in one water",
+        ident: "WATER_LOOP",
+        hop: Hop::CallIn {
+            function: "WATER_TICK",
+            offset: 0x111,
+        },
+    },
+    SpecFunction {
+        name: "where a body is",
+        ident: "BODY_TRANSFORM",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x20c,
+        },
+    },
+    SpecFunction {
+        name: "where a part is in its body",
+        ident: "PART_PLACE",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x21e,
+        },
+    },
+    SpecFunction {
+        name: "the rotation in a matrix",
+        ident: "MATRIX_ROTATION",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x541,
+        },
+    },
+    SpecFunction {
+        name: "the water of a number",
+        ident: "WATER_FIND",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x7d,
+        },
+    },
+    SpecFunction {
+        name: "a creation's body by its number",
+        ident: "BODY_FIND",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x185,
+        },
+    },
+    SpecFunction {
+        name: "a creation's body in the physics by its number",
+        ident: "RIGID_FIND",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x19c,
+        },
+    },
+    SpecFunction {
+        name: "the water's push on a box",
+        ident: "WATER_FORCE",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x76d,
+        },
+    },
+    SpecFunction {
+        name: "the change of a part's flags",
+        ident: "PART_FLAGS",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x7e2,
+        },
+    },
+    SpecFunction {
+        name: "a world by its number",
+        ident: "WORLD_FIND",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x8a8,
+        },
+    },
+    SpecFunction {
+        name: "the push into an impulse queue",
+        ident: "IMPULSE_PUSH",
+        hop: Hop::CallIn {
+            function: "WATER_LOOP",
+            offset: 0x91a,
+        },
+    },
+    SpecFunction {
+        name: "btSequentialImpulseConstraintSolver's iterations",
+        ident: "ROW_ITERATIONS",
+        hop: Hop::ByHash {
+            seed: "row iterations",
+        },
+    },
+    SpecFunction {
+        name: "one iteration over a solve's rows",
+        ident: "ROW_ITERATION",
+        hop: Hop::HeldSlot {
+            function: "ROW_ITERATIONS",
+            held_at: 13,
+            slot: 11,
+        },
+    },
+    SpecFunction {
+        name: "the setup of a solve's rows",
+        ident: "ROW_SETUP",
+        hop: Hop::HeldSlot {
+            function: "ROW_ITERATIONS",
+            held_at: 13,
+            slot: 12,
+        },
+    },
+    SpecFunction {
+        name: "the choice of the row functions",
+        ident: "ROW_FUNCTIONS",
+        hop: Hop::CallIn {
+            function: "ROW_SETUP",
+            offset: 0x4e,
+        },
+    },
+    SpecFunction {
+        name: "the row function with two limits",
+        ident: "ROW_BOTH_LIMITS",
+        hop: Hop::LeaIn {
+            function: "ROW_FUNCTIONS",
+            offset: 0xff,
+        },
+    },
+    SpecFunction {
+        name: "the row function with a lower limit",
+        ident: "ROW_LOWER_LIMIT",
+        hop: Hop::LeaIn {
+            function: "ROW_FUNCTIONS",
+            offset: 0x10d,
         },
     },
     SpecFunction {
@@ -1649,14 +2322,15 @@ pub const FUNCTIONS: [SpecFunction; 203] = [
 /// from the root, so the function may move whole, but an entry that leads elsewhere fails the match. A data table lies
 /// outside the code (the objects window's radii and cells per graphics setting, the item loader's table): each read's
 /// displacement, an RVA, is hashed as its distance from the first such read's, so the data may move whole.
-pub const READS_IMAGE_BASE: [&str; 4] = [
+pub const READS_IMAGE_BASE: [&str; 5] = [
     "PHYSICS_CAPTION_SELECTION",
     "CONTACT_PROCESSED",
+    "TRIGGER_LOOK",
     "ITEM_LOADER",
     "ASSETS_WINDOW",
 ];
 
-pub const PLACES: [SpecPlace; 219] = [
+pub const PLACES: [SpecPlace; 289] = [
     place("SOLVE_MLCP", "SOLVE_MLCP", "solveMLCP", 0),
     place(
         "COPY_LOWER_TO_UPPER",
@@ -1805,6 +2479,166 @@ pub const PLACES: [SpecPlace; 219] = [
         0,
     ),
     place("BODY_LOOKUP", "BODY_LOOKUP", "body lookup by id", 16),
+    place("IMPULSE_TURN", "IMPULSE_TURN", "impulse queue turn", 0),
+    place(
+        "IMPULSE_TURN_CALL",
+        "IMPULSE_TURN_CALLER",
+        "impulse queue turn call",
+        5,
+    ),
+    place("COMPOUND_WALK", "COMPOUND_WALK", "compound walk", 0),
+    place(
+        "COMPOUND_WALK_CALL",
+        "COMPOUND_PROCESS",
+        "compound walk call",
+        5,
+    ),
+    place(
+        "COMPOUND_LEAF",
+        "COMPOUND_LEAF",
+        "compound leaf function",
+        0,
+    ),
+    place(
+        "COMPOUND_LEAF_CALL",
+        "COMPOUND_WALK",
+        "compound leaf call",
+        5,
+    ),
+    place(
+        "COMPOUND_ADD_CHILD",
+        "COMPOUND_ADD_CHILD",
+        "compound child add",
+        0,
+    ),
+    place(
+        "COMPOUND_PROCESS",
+        "COMPOUND_PROCESS",
+        "compound process",
+        0,
+    ),
+    place(
+        "COMPOUND_MANIFOLDS",
+        "COMPOUND_MANIFOLDS",
+        "compound manifolds",
+        0,
+    ),
+    place("TRIGGER_LOOK", "TRIGGER_LOOK", "trigger look", 0),
+    place("CULL_TASKS_CALL", "CULL_VIEW", "part cull tasks call", 5),
+    place("CULL_WIDE_LOAD", "CULL_TASKS", "wide part cull load", 7),
+    place("CULL_WIDE", "CULL_WIDE", "wide part cull", 0),
+    place("CULL_NARROW_LOAD", "CULL_TASKS", "narrow part cull load", 7),
+    place("CULL_NARROW", "CULL_NARROW", "narrow part cull", 0),
+    place("WATER_LOOP_CALL", "WATER_TICK", "water loop call", 5),
+    place("WATER_LOOP", "WATER_LOOP", "water loop", 0),
+    place("BODY_TRANSFORM", "BODY_TRANSFORM", "body transform", 0),
+    place("PART_PLACE", "PART_PLACE", "part place", 0),
+    place("MATRIX_ROTATION", "MATRIX_ROTATION", "matrix rotation", 0),
+    place("RIGID_FIND_CALL", "WATER_LOOP", "water body call", 5),
+    place("DENSITIES_READ", "WATER_LOOP", "water densities read", 7),
+    place("PART_FLAGS_CALL", "WATER_LOOP", "water flags call", 5),
+    place("WORLDS_READ", "WATER_LOOP", "water worlds read", 7),
+    place("IMPULSE_PUSH_CALL", "WATER_LOOP", "water push call", 5),
+    place(
+        "FLAGS_LISTENER_READ",
+        "PART_FLAGS",
+        "flags listener read",
+        7,
+    ),
+    place(
+        "TREE_INSERT_LEAF_CALL",
+        "TREE_INSERT",
+        "tree insert leaf call",
+        5,
+    ),
+    place(
+        "TREE_INSERT_LEAF",
+        "TREE_INSERT_LEAF",
+        "tree insert leaf",
+        0,
+    ),
+    place("SENSOR_SWEEP_CALL", "SENSOR_LOOK", "sensor sweep call", 5),
+    place("SENSOR_SWEEP", "SENSOR_SWEEP", "sensor sweep", 0),
+    place("SWEEP_STEP", "SWEEP_STEP", "sensor sweep step", 0),
+    place("RIGID_MADE", "RIGID_MADE", "rigid body made", 0),
+    place(
+        "OBJECT_VTABLE_LEA",
+        "OBJECT_MADE",
+        "collision object vtable",
+        7,
+    ),
+    place(
+        "BODY_ARGUMENT_CALL",
+        "GET_SHAPES",
+        "script body argument call",
+        5,
+    ),
+    place("BODY_ARGUMENT", "BODY_ARGUMENT", "script body argument", 0),
+    place("LIFTABLE", "LIFTABLE", "script shape liftable", 0),
+    place("SHAPE_FLAGS", "SHAPE_FLAGS", "shape flags", 0),
+    place("LIFT_PLACE_ASKED", "PUT_ON_LIFT", "lift place asked", 5),
+    place("LIFT_PLACE", "LIFT_PLACE", "lift place", 0),
+    place("BOXES_MEET_CALL", "LIFT_PLACE", "lift place boxes meet", 5),
+    place("BOX_TURNED", "BOX_TURNED", "lift place box turned", 0),
+    place(
+        "CREATION_BODIES_CALL",
+        "LIFT_PLACE",
+        "creation bodies call",
+        5,
+    ),
+    place("CREATION_BODIES", "CREATION_BODIES", "creation bodies", 0),
+    place("CONTACT_PAIR_CALL", "CONTACT_VISIT", "contact pair call", 5),
+    place("CONTACT_PAIR", "CONTACT_PAIR", "contact pair", 0),
+    place("CELL_ADD_CALL", "SHAPE_CELLS", "cell add call", 5),
+    place("CELL_ADD", "CELL_ADD", "cell add", 0),
+    place("CELL_HASH", "CELL_HASH", "cell hash", 0),
+    place("CELL_FIND", "CELL_FIND", "cell find", 0),
+    place("CELL_PUSH", "CELL_PUSH", "cell push", 0),
+    place("CELL_MARK", "CELL_MARK", "cell mark", 0),
+    place("THRUSTER_RAY_CALL", "THRUSTER_STEP", "thruster ray call", 5),
+    place("PHYSICS_RAY", "PHYSICS_RAY", "physics ray", 0),
+    place("EFFECT_PLAYS", "EFFECT_PLAYS", "effect plays", 0),
+    place("LISTS_CALL", "PART_LISTS", "texture mark lists call", 5),
+    place("LIST_CALL", "LIST_TASK", "texture mark list call", 5),
+    place("LIST_PARTS", "LIST_PARTS", "texture mark list", 0),
+    place(
+        "RESERVE_MARK_CALL",
+        "PART_LEVEL",
+        "texture mark first call",
+        5,
+    ),
+    place("SHOWN_MARK_CALL", "PART_LEVEL", "texture mark last call", 5),
+    place("LEVEL_MARK", "LEVEL_MARK", "texture mark", 0),
+    place(
+        "FIRST_WALK_CALL",
+        "CONTROLLER_WALKS",
+        "light place first walk",
+        5,
+    ),
+    place(
+        "LAST_WALK_CALL",
+        "CONTROLLER_WALKS",
+        "light place last walk",
+        5,
+    ),
+    place("CONTROLLER_WALK", "CONTROLLER_WALK", "light place walk", 0),
+    place("BODY_PLACE", "BODY_PLACE", "light place body", 0),
+    place("EFFECT_DRAWN", "EFFECT_DRAWN", "light place drawn", 0),
+    place("WELD_FLAGS_CALL", "WELD_AIM", "weld aim flags call", 5),
+    place("ROW_ITERATIONS", "ROW_ITERATIONS", "row iterations", 0),
+    place(
+        "ROW_BOTH_LIMITS",
+        "ROW_BOTH_LIMITS",
+        "row function with two limits",
+        0,
+    ),
+    place(
+        "ROW_LOWER_LIMIT",
+        "ROW_LOWER_LIMIT",
+        "row function with a lower limit",
+        0,
+    ),
+    place("TRIGGERS_READ", "PHYSICS_STEP", "triggers read", 7),
     place("WORLD_LEVEL_READ", "PHYSICS_STEP", "world level read", 6),
     place("WORLD_DROP", "PHYSICS_STEP", "world drop", 0),
     place("WORLD_SKIP", "PHYSICS_STEP", "world skip", 0),

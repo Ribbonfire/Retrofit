@@ -1,15 +1,23 @@
-//! The optimization features' places: the solver, the hold, the islands' manifolds, the tree pairs and the triggers.
+//! Finds the places of the optimization part: the solver, the motor hold and every speed-up beside them.
 
 use super::Places;
 use crate::game::build::{
-    BodyIndexSites, FullModeSites, HoldSites, LevelHoldSites, MOTOR_UPDATE_SLOT, ManifoldSites,
-    SET_MOTOR_VELOCITY_SLOT, SenderSites, TreePairSites, TriggerContactSites, TriggerPairSites,
+    BodyIndexSites, BodyVtable, BuoyancySites, CellSearchSites, FullModeSites, HoldSites,
+    IgnoredTouchSites, ImpulseQueueSites, LevelHoldSites, LiftAimSites, LiftPlaceSites,
+    LightPlaceSites, MOTOR_UPDATE_SLOT, ManifoldSites, PartCullSites, RowSolveSites,
+    SET_MOTOR_VELOCITY_SLOT, SenderSites, SensorKeepSites, TextureMarkSites, ThrusterRaySites,
+    TreeInsertSites, TreePairSites, TriggerContactSites, TriggerOnceSites, TriggerPairSites,
+    TriggerWalkSites, WeldAimSites,
 };
 use crate::game::bullet::convex::PROCESS_SLOT;
+use crate::game::bullet::row_solver::ITERATIONS_SLOT;
 use crate::game::discover::reference::{function, place};
-use crate::game::discover::{Missing, SolverPlaces, Why};
+use crate::game::discover::{Missing, SolverPlaces, Why, routes};
 use crate::game::image::Image;
-use crate::game::rtti::SLOT_SIZE;
+use crate::game::rtti::{self, SLOT_SIZE};
+
+/// The slot of `setCollisionShape` in a collision object's vtable.
+const SET_SHAPE_SLOT: u32 = 1;
 
 const SENDER_SLOTS_NAME: &str = "RotationalJoint's setMotorVelocity slots";
 
@@ -114,6 +122,16 @@ impl Places<'_> {
         })
     }
 
+    pub(super) fn impulse_queue(&self) -> Result<ImpulseQueueSites, Missing> {
+        // The turn moves the queues through these two. The lever relies on the fields and the block size they use.
+        self.accepted(function::IMPULSE_MOVE)?;
+        self.accepted(function::IMPULSE_CLEAR)?;
+        Ok(ImpulseQueueSites {
+            turn: self.site(place::IMPULSE_TURN)?,
+            turn_call: self.call_to(place::IMPULSE_TURN_CALL, function::IMPULSE_TURN)?,
+        })
+    }
+
     pub(super) fn trigger_pairs(&self) -> Result<TriggerPairSites, Missing> {
         let table = self.slot(function::CONVEX_MANIFOLDS)?;
         let water = self.slot(function::WATER_TRIGGER_TYPE)?;
@@ -123,6 +141,251 @@ impl Places<'_> {
             processed: self.site(place::CONTACT_PROCESSED)?,
             water_trigger_vtable_rva: water.vtable,
         })
+    }
+
+    pub(super) fn trigger_walk(&self) -> Result<TriggerWalkSites, Missing> {
+        // The lever reads the nodes' links as the tree's insert writes them, and the user pointer that leads to the
+        // water's proxy.
+        self.accepted(function::TREE_INSERT)?;
+        self.accepted(function::CONTACT_PROCESSED)?;
+        Ok(TriggerWalkSites {
+            walk: self.site(place::COMPOUND_WALK)?,
+            walk_call: self.call_to(place::COMPOUND_WALK_CALL, function::COMPOUND_WALK)?,
+            leaf: self.site(place::COMPOUND_LEAF)?,
+            leaf_call: self.call_to(place::COMPOUND_LEAF_CALL, function::COMPOUND_LEAF)?,
+            child_add: self.site(place::COMPOUND_ADD_CHILD)?,
+            convex_vtable_rva: self.slot(function::CONVEX_MANIFOLDS)?.vtable,
+            water_trigger_vtable_rva: self.slot(function::WATER_TRIGGER_TYPE)?.vtable,
+        })
+    }
+
+    pub(super) fn trigger_once(&self) -> Result<TriggerOnceSites, Missing> {
+        // The lever reads the user pointer that leads to the water's proxy, a shape's type, and the water's shape and
+        // bounds.
+        self.accepted(function::CONTACT_PROCESSED)?;
+        self.accepted(function::CONVEX_PROCESS)?;
+        self.accepted(function::WATER_LOOP)?;
+        let table = self.slot(function::COMPOUND_MANIFOLDS)?;
+        Ok(TriggerOnceSites {
+            process: self.site(place::COMPOUND_PROCESS)?,
+            process_slot_rva: table.vtable + PROCESS_SLOT * SLOT_SIZE,
+            manifolds: self.site(place::COMPOUND_MANIFOLDS)?,
+            manifolds_slot_rva: table.rva,
+            look: self.site(place::TRIGGER_LOOK)?,
+            find_water_rva: self.accepted(function::WATER_FIND)?.root,
+            triggers_read: self.pointer_read(place::TRIGGERS_READ, "the triggers")?,
+            convex_vtable_rva: self.slot(function::CONVEX_MANIFOLDS)?.vtable,
+            water_trigger_vtable_rva: self.slot(function::WATER_TRIGGER_TYPE)?.vtable,
+        })
+    }
+
+    pub(super) fn part_cull(&self) -> Result<PartCullSites, Missing> {
+        // The functions the tasks jump to. The lever repeats what their bodies do.
+        self.accepted(function::CULL_WIDE_PARTS)?;
+        self.accepted(function::CULL_NARROW_PARTS)?;
+        Ok(PartCullSites {
+            tasks_call: self.site(place::CULL_TASKS_CALL)?,
+            wide_load: self.site(place::CULL_WIDE_LOAD)?,
+            wide: self.site(place::CULL_WIDE)?,
+            narrow_load: self.site(place::CULL_NARROW_LOAD)?,
+            narrow: self.site(place::CULL_NARROW)?,
+        })
+    }
+
+    pub(super) fn row_solve(&self) -> Result<RowSolveSites, Missing> {
+        // The lever repeats a single iteration and reads the rows the setup writes.
+        self.accepted(function::ROW_SETUP)?;
+        let iteration = self.slot(function::ROW_ITERATION)?;
+        Ok(RowSolveSites {
+            slot_rva: iteration.vtable + ITERATIONS_SLOT as u32 * SLOT_SIZE,
+            iterations: self.site(place::ROW_ITERATIONS)?,
+            both_limits: self.site(place::ROW_BOTH_LIMITS)?,
+            lower_limit: self.site(place::ROW_LOWER_LIMIT)?,
+        })
+    }
+
+    pub(super) fn buoyancy(&self) -> Result<BuoyancySites, Missing> {
+        let function_at = |function| self.accepted(function).map(|accepted| accepted.root);
+        Ok(BuoyancySites {
+            water_call: self.call_to(place::WATER_LOOP_CALL, function::WATER_LOOP)?,
+            water: self.site(place::WATER_LOOP)?,
+            find_water_rva: function_at(function::WATER_FIND)?,
+            find_body_rva: function_at(function::BODY_FIND)?,
+            find_rigid_call: self.call_to(place::RIGID_FIND_CALL, function::RIGID_FIND)?,
+            find_rigid_rva: function_at(function::RIGID_FIND)?,
+            find_world_rva: function_at(function::WORLD_FIND)?,
+            transform: self.site(place::BODY_TRANSFORM)?,
+            place: self.site(place::PART_PLACE)?,
+            rotation: self.site(place::MATRIX_ROTATION)?,
+            force_rva: function_at(function::WATER_FORCE)?,
+            flags_call: self.call_to(place::PART_FLAGS_CALL, function::PART_FLAGS)?,
+            flags_rva: function_at(function::PART_FLAGS)?,
+            queue_call: self.call_to(place::IMPULSE_PUSH_CALL, function::IMPULSE_PUSH)?,
+            queue_rva: function_at(function::IMPULSE_PUSH)?,
+            densities_read: self.pointer_read(place::DENSITIES_READ, "the parts' densities")?,
+            worlds_read: self.pointer_read(place::WORLDS_READ, "the worlds")?,
+            listener_read: self.pointer_read(
+                place::FLAGS_LISTENER_READ,
+                "the listener of the parts' flags",
+            )?,
+        })
+    }
+
+    pub(super) fn tree_insert(&self) -> Result<TreeInsertSites, Missing> {
+        Ok(TreeInsertSites {
+            insert_leaf_call: self
+                .call_to(place::TREE_INSERT_LEAF_CALL, function::TREE_INSERT_LEAF)?,
+            insert_leaf: self.site(place::TREE_INSERT_LEAF)?,
+        })
+    }
+
+    pub(super) fn sensor_keep(&self) -> Result<SensorKeepSites, Missing> {
+        // They number a proxy, count a compound's parts, and write a sensor's hit.
+        self.accepted(function::PROXY_CREATE)?;
+        self.accepted(function::COMPOUND_ADD_CHILD)?;
+        self.accepted(function::SENSOR_HIT)?;
+        let set_shape_rva = self.accepted(function::SHAPE_SET)?.root;
+        let rigid = self.slot(function::SHAPE_SET)?;
+        let object_vtable_lea = self.site(place::OBJECT_VTABLE_LEA)?;
+        Ok(SensorKeepSites {
+            sweep_call: self.call_to(place::SENSOR_SWEEP_CALL, function::SENSOR_SWEEP)?,
+            sweep: self.site(place::SENSOR_SWEEP)?,
+            step: self.site(place::SWEEP_STEP)?,
+            rigid_made: self.site(place::RIGID_MADE)?,
+            bodies: [
+                BodyVtable {
+                    rva: rigid.vtable,
+                    set_shape_slot_rva: rigid.rva,
+                },
+                self.object_vtable(object_vtable_lea.rva, set_shape_rva)?,
+            ],
+            object_vtable_lea,
+            set_shape_rva,
+        })
+    }
+
+    pub(super) fn lift_aim(&self) -> Result<LiftAimSites, Missing> {
+        // A shape's flags are read through these.
+        self.accepted(function::SHAPE_ARGUMENT)?;
+        self.accepted(function::SHAPE_BODY)?;
+        self.accepted(function::KIND_FLAG)?;
+        Ok(LiftAimSites {
+            body_argument_call: self.call_to(place::BODY_ARGUMENT_CALL, function::BODY_ARGUMENT)?,
+            body_argument: self.site(place::BODY_ARGUMENT)?,
+            liftable: self.site(place::LIFTABLE)?,
+            shape_flags: self.site(place::SHAPE_FLAGS)?,
+        })
+    }
+
+    pub(super) fn lift_place(&self) -> Result<LiftPlaceSites, Missing> {
+        self.accepted(function::BODIES_FREED)?;
+        // A shape's flags are read through these.
+        self.accepted(function::SHAPE_BODY)?;
+        self.accepted(function::KIND_FLAG)?;
+        Ok(LiftPlaceSites {
+            held_call: self.call_to(place::LIFT_PLACE_ASKED, function::LIFT_PLACE)?,
+            held: self.site(place::LIFT_PLACE)?,
+            collect_call: self.call_to(place::CREATION_BODIES_CALL, function::CREATION_BODIES)?,
+            collect: self.site(place::CREATION_BODIES)?,
+            box_turned: self.site(place::BOX_TURNED)?,
+            boxes_meet_call: self.site(place::BOXES_MEET_CALL)?,
+            shape_flags: self.site(place::SHAPE_FLAGS)?,
+        })
+    }
+
+    pub(super) fn ignored_touch(&self) -> Result<IgnoredTouchSites, Missing> {
+        Ok(IgnoredTouchSites {
+            pair_call: self.call_to(place::CONTACT_PAIR_CALL, function::CONTACT_PAIR)?,
+            pair: self.site(place::CONTACT_PAIR)?,
+            callback_vtable_rva: self.slot(function::ANY_CONTACT)?.vtable,
+        })
+    }
+
+    pub(super) fn cell_search(&self) -> Result<CellSearchSites, Missing> {
+        Ok(CellSearchSites {
+            add_call: self.call_to(place::CELL_ADD_CALL, function::CELL_ADD)?,
+            add: self.site(place::CELL_ADD)?,
+            hash: self.site(place::CELL_HASH)?,
+            find: self.site(place::CELL_FIND)?,
+            push: self.site(place::CELL_PUSH)?,
+            mark: self.site(place::CELL_MARK)?,
+        })
+    }
+
+    pub(super) fn thruster_ray(&self) -> Result<ThrusterRaySites, Missing> {
+        Ok(ThrusterRaySites {
+            step_slot_rva: self.slot(function::THRUSTER_STEP)?.rva,
+            step_rva: self.accepted(function::THRUSTER_STEP)?.root,
+            ray_call: self.call_to(place::THRUSTER_RAY_CALL, function::PHYSICS_RAY)?,
+            ray: self.site(place::PHYSICS_RAY)?,
+            plays: self.site(place::EFFECT_PLAYS)?,
+        })
+    }
+
+    pub(super) fn texture_mark(&self) -> Result<TextureMarkSites, Missing> {
+        self.accepted(function::MESH_MARK)?;
+        Ok(TextureMarkSites {
+            lists_call: self.site(place::LISTS_CALL)?,
+            list_call: self.call_to(place::LIST_CALL, function::LIST_PARTS)?,
+            list: self.site(place::LIST_PARTS)?,
+            first_call: self.call_to(place::RESERVE_MARK_CALL, function::LEVEL_MARK)?,
+            last_call: self.call_to(place::SHOWN_MARK_CALL, function::LEVEL_MARK)?,
+            mark: self.site(place::LEVEL_MARK)?,
+        })
+    }
+
+    pub(super) fn light_place(&self) -> Result<LightPlaceSites, Missing> {
+        for function in [
+            function::PART_BODY,
+            function::PART_IN_BODY,
+            function::EFFECT_POINT,
+            function::EFFECT_TURN,
+        ] {
+            self.accepted(function)?;
+        }
+        Ok(LightPlaceSites {
+            first_walk_call: self.call_to(place::FIRST_WALK_CALL, function::CONTROLLER_WALK)?,
+            last_walk_call: self.call_to(place::LAST_WALK_CALL, function::CONTROLLER_WALK)?,
+            walk: self.site(place::CONTROLLER_WALK)?,
+            lamp_slot_rva: self.slot(function::LAMP_STEP)?.rva,
+            headlight_slot_rva: self.slot(function::HEADLIGHT_STEP)?.rva,
+            lamp_rva: self.accepted(function::LAMP_STEP)?.root,
+            body_place: self.site(place::BODY_PLACE)?,
+            drawn: self.site(place::EFFECT_DRAWN)?,
+        })
+    }
+
+    pub(super) fn weld_aim(&self) -> Result<WeldAimSites, Missing> {
+        // A shape's flags are read through these.
+        self.accepted(function::SHAPE_BODY)?;
+        self.accepted(function::KIND_FLAG)?;
+        Ok(WeldAimSites {
+            flags_call: self.call_to(place::WELD_FLAGS_CALL, function::SHAPE_FLAGS)?,
+            shape_flags: self.site(place::SHAPE_FLAGS)?,
+        })
+    }
+
+    // The vtable that a plain collision object's constructor loads at `lea`. The exe has no class name for it; it is
+    // recognized by its slot 1, which holds the same `setCollisionShape` as the rigid body's.
+    fn object_vtable(&self, lea: u32, set_shape_rva: u32) -> Result<BodyVtable, Missing> {
+        let missing = |why| Missing {
+            what: "btCollisionObject's vtable",
+            why,
+        };
+        let rva = routes::lea(self.image, lea).map_err(missing)?;
+        let slot = rtti::slot_rva(rva, SET_SHAPE_SLOT).ok_or(missing(Why::Misplaced(rva)))?;
+        let held: u64 = self
+            .image
+            .read_at(slot)
+            .ok_or(missing(Why::Unreadable(slot)))?;
+        match self.image.rva_of(held) {
+            Some(function) if function == set_shape_rva => Ok(BodyVtable {
+                rva,
+                set_shape_slot_rva: slot,
+            }),
+            Some(_) => Err(missing(Why::Misplaced(rva))),
+            None => Err(missing(Why::SlotHolds(held))),
+        }
     }
 
     pub(super) fn level_hold(&self) -> Result<LevelHoldSites, Missing> {

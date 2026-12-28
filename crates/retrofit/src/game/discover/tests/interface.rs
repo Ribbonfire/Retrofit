@@ -701,7 +701,7 @@ fn a_level_function_using_another_offset_leaves_the_readout_without_the_level() 
             function::PHYSICS_STEP,
             with_constant(&[0x8b, 0x86], PHYSICS_LEVEL_OFFSET, 4),
             2,
-            &["level hold", "readout"],
+            &["trigger once", "level hold", "readout"],
         ),
     ];
     for (function, needle, at, features) in cases {

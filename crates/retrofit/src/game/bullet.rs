@@ -329,11 +329,16 @@ fn overlaps(a: &Range<usize>, b: &Range<usize>) -> bool {
     a.start < b.end && b.start < a.end
 }
 
+pub mod compound;
 pub mod contact;
 pub mod convex;
 pub mod dbvt;
+pub mod ghost;
 pub mod islands;
 pub mod mlcp_solver;
+pub mod question;
+pub mod row_solver;
+pub mod sweep;
 #[cfg(test)]
 pub mod test_objects;
 #[cfg(test)]

@@ -27,6 +27,18 @@ impl DantzigSolver {
     }
 }
 
+/// An array object over `values` for code that only reads it.
+pub fn array_to_read<T>(values: &[T]) -> AlignedArray<T> {
+    let count = i32::try_from(values.len()).expect("test arrays are small");
+    AlignedArray {
+        _allocator: 1,
+        size: count,
+        capacity: count,
+        data: values.as_ptr().cast_mut(),
+        owns_memory: true,
+    }
+}
+
 /// An array object over `values`' buffer.
 pub fn array_over<T>(values: &mut Vec<T>) -> AlignedArray<T> {
     AlignedArray {

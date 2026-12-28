@@ -20,7 +20,8 @@ pub const MANIFOLDS_SLOT: u32 = 3;
 /// `btConvexConvexAlgorithm`, up to its manifold.
 #[repr(C)]
 pub struct ConvexAlgorithm {
-    _head: [u8; 0x58],
+    vtable: usize,
+    _head: [u8; 0x50],
     /// `m_ownManifold`: the algorithm created the manifold and is its only writer. A manifold passed in by a triangle
     /// mesh's algorithm is shared by all of its triangles and is not owned.
     own_manifold: u8,
@@ -41,6 +42,15 @@ pub type ProcessFn = unsafe extern "C-unwind" fn(
     result: *mut c_void,
 );
 
+/// The vtable of a collision algorithm of any class.
+///
+/// # Safety
+/// `algorithm` points at a live collision algorithm.
+pub unsafe fn vtable_of(algorithm: *const ConvexAlgorithm) -> usize {
+    // SAFETY: a C++ object's vtable pointer is its first field, whatever its class.
+    unsafe { (*algorithm).vtable }
+}
+
 /// The number of points in the algorithm's own manifold, or 0 if it has none or fills a shared one.
 ///
 /// # Safety
@@ -53,6 +63,15 @@ pub unsafe fn own_points(algorithm: *const ConvexAlgorithm) -> i32 {
     }
     // SAFETY: the algorithm's own manifold, live (the caller's contract).
     unsafe { islands::point_count(manifold) }
+}
+
+/// Whether any point of the algorithm's own manifold has a distance below 0, i.e. its two shapes overlap there.
+///
+/// # Safety
+/// As for `own_points`.
+pub unsafe fn own_touches(algorithm: *const ConvexAlgorithm) -> bool {
+    // SAFETY: the caller's contract; an algorithm that counts own points has a live manifold.
+    unsafe { own_points(algorithm) > 0 && islands::touches((*algorithm).manifold) }
 }
 
 #[cfg(test)]
@@ -91,9 +110,20 @@ pub mod test_algorithms {
             made
         }
 
+        pub fn of_class(self, vtable: usize) -> Self {
+            // SAFETY: the algorithm this owns.
+            unsafe { (*self.algorithm).vtable = vtable };
+            self
+        }
+
         pub fn set_points(&mut self, points: i32) {
             // SAFETY: the manifold this owns.
             unsafe { (*self.manifold).set_point_count(points) };
+        }
+
+        pub fn set_distances(&mut self, distances: &[f32]) {
+            // SAFETY: the manifold this owns.
+            unsafe { (*self.manifold).set_distances(distances) };
         }
 
         pub fn points(&self) -> i32 {

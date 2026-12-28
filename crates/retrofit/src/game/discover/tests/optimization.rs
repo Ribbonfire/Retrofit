@@ -1,6 +1,7 @@
 //! Stored exes changed where the optimization features read them.
 
 use super::*;
+use crate::game::bullet::row_solver::{ITERATION_SLOT, ITERATIONS_SLOT};
 
 // Two vtables holding vf27 and vf39 twelve slots apart, and four that do not count.
 #[test]
@@ -200,7 +201,8 @@ fn a_changed_tree_caller_turns_off_tree_pairs_alone() {
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_changed_point_count_offset_in_process_collision_turns_off_trigger_pairs_alone() {
+fn a_changed_point_count_offset_in_process_collision_turns_off_trigger_pairs_and_the_two_that_go_by_its_points()
+ {
     const POINT_COUNT: [u8; 4] = 0x360u32.to_le_bytes();
     for exe in stored() {
         let at = exe.trigger_pairs().process.rva;
@@ -215,7 +217,7 @@ fn a_changed_point_count_offset_in_process_collision_turns_off_trigger_pairs_alo
         });
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -268,7 +270,414 @@ fn a_changed_entry_size_or_span_offset_in_the_body_lookup_turns_off_the_body_ind
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_changed_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pairs_alone() {
+fn another_block_size_in_the_impulse_clearing_turns_off_the_impulse_queue_alone() {
+    // `mov edx, 0x80` is the size each impulse's block is freed with.
+    let (from, to) = ([0xba, 0x80, 0, 0, 0], [0xba, 0x00, 1, 0, 0]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let turn = exe.impulse_queue().turn.rva;
+            let moved = rel32(image, turn + 0x99, CALL).expect("the turn calls the move");
+            let clear = rel32(image, moved + 0x15, CALL).expect("the move calls the clearing");
+            let bytes: [u8; 0xc3] = image.read_at(clear).expect("the clearing");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the clearing holds the instruction") as u32;
+            vec![(clear + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["impulse queue"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_box_offset_in_the_cull_of_the_narrow_groups_turns_off_the_part_cull_alone() {
+    // `mov r9, [r11+0x28]` reads the pointer to the group's boxes.
+    let (from, to) = ([0x4d, 0x8b, 0x4b, 0x28], [0x4d, 0x8b, 0x4b, 0x30]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            // The task's function is `add rcx, 0x28` and the jump.
+            let jump = exe.part_cull().narrow.rva + 4;
+            let work = rel32(image, jump, JUMP).expect("the task jumps to its work");
+            let bytes: [u8; 0x2dd] = image.read_at(work).expect("the cull of the parts");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the cull holds the instruction") as u32;
+            vec![(work + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["part cull"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_offset_in_a_solver_s_row_turns_off_the_row_solve_alone() {
+    // The displacement of the row's `body_a`.
+    let (from, to) = (0xb0_u32.to_le_bytes(), 0xb8_u32.to_le_bytes());
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let slot = exe.row_solve().slot_rva - (ITERATIONS_SLOT - ITERATION_SLOT) as u32 * 8;
+            let address: u64 = image.read_at(slot).expect("the slot of one iteration");
+            let start = image.rva_of(address).expect("the iteration is the exe's");
+            let head: [u8; 0x400] = image.read_at(start).expect("one iteration");
+            let held = head
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the iteration reads the row's body") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["row solve"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_place_of_a_trigger_s_list_turns_off_trigger_once_alone() {
+    // `mov rcx, [rax+0x1a0]` loads the list.
+    let (from, to) = (
+        [0x48, 0x8b, 0x88, 0xa0, 0x01],
+        [0x48, 0x8b, 0x88, 0xa8, 0x01],
+    );
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let look = exe.trigger_once().look.rva;
+            let head: [u8; 0x400] = image.read_at(look).expect("the look");
+            let held = head
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the look loads the list") as u32;
+            vec![(look + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["trigger once"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_offset_of_a_body_s_parts_turns_off_the_buoyancy_and_trigger_once() {
+    // The displacement of the parts array, which the loop reads and the lever prefetches from.
+    let (from, to) = (0x150_u32.to_le_bytes(), 0x158_u32.to_le_bytes());
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.buoyancy().water.rva;
+            let head: [u8; 0x200] = image.read_at(start).expect("the loop");
+            let held = head
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the loop reads the array") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["trigger once", "buoyancy"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 11);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_leaf_offset_in_the_child_add_turns_off_the_levers_that_go_by_a_compound_s_parts() {
+    // `mov [rcx+0x50], rbp` stores the child's leaf in the tree.
+    let (from, to) = ([0x48, 0x89, 0x69, 0x50], [0x48, 0x89, 0x69, 0x58]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let add = exe.trigger_walk().child_add.rva;
+            let bytes: [u8; 0x270] = image.read_at(add).expect("the child add");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the child add holds the instruction") as u32;
+            vec![(add + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["trigger walk", "tree insert", "sensor keep"],
+            "{}",
+            exe.version
+        );
+        // Discovery reaches the tree's insert through the child add, and insertleaf through the insert.
+        assert_eq!(found.accepted, FUNCTIONS.len() - 3);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_child_offset_in_the_leaf_insert_turns_off_the_tree_insert_alone() {
+    // `mov rcx, [rdx+0x30]` reads the root's second child.
+    let (from, to) = ([0x48, 0x8b, 0x4a, 0x30], [0x48, 0x8b, 0x4a, 0x38]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.tree_insert().insert_leaf.rva;
+            let bytes: [u8; 0x60] = image.read_at(start).expect("insertleaf");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("insertleaf holds the instruction") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["tree insert"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_shape_offset_in_the_sweep_s_step_turns_off_the_sensor_keep_alone() {
+    // An object's shape is read at 0xd0.
+    let (from, to) = (0xd0u32.to_le_bytes(), 0xd8u32.to_le_bytes());
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.sensor_keep().step.rva;
+            let bytes: [u8; 0x60] = image.read_at(start).expect("the sweep's step");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the step reads the shape") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["sensor keep"],
+            "{}",
+            exe.version
+        );
+        assert_eq!(found.accepted, FUNCTIONS.len() - 1);
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_offset_of_a_shape_s_kind_in_its_flags_turns_off_the_lift_s_two_and_the_weld_tool_s() {
+    // `mov rbx, [rbp+0x58]` reads the kind.
+    let (from, to) = ([0x48, 0x8b, 0x5d, 0x58], [0x48, 0x8b, 0x5d, 0x60]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.lift_aim().shape_flags.rva;
+            let bytes: [u8; 0x180] = image.read_at(start).expect("a shape's flags");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the flags read the kind") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["lift aim", "lift place", "weld aim"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_corner_of_the_lift_s_place_turns_off_the_lift_place_alone() {
+    // `sub ecx, 2` steps from the lift's middle to the corner of its place.
+    let (from, to) = ([0x83, 0xe9, 0x02], [0x83, 0xe9, 0x03]);
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.lift_place().held.rva;
+            let bytes: [u8; 0x100] = image.read_at(start).expect("what tells whether it is held");
+            let held = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the corner is worked out") as u32;
+            vec![(start + held, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["lift place"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_field_a_question_s_callback_reads_turns_off_the_ignored_touch_alone() {
+    // `mov r9, [rbx+0x18]` loads the callback.
+    let from = [0x4c, 0x8b, 0x4b, 0x18];
+    let to = [0x4c, 0x8b, 0x4b, 0x20];
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let call = exe.ignored_touch().pair_call.rva;
+            let start = call - 0x20;
+            let bytes: [u8; 0x20] = image.read_at(start).expect("what makes the call");
+            let taken = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the callback is taken") as u32;
+            vec![(start + taken, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["ignored touch"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_size_of_a_square_s_entries_turns_off_the_cell_search_alone() {
+    // `add rdx, 8` steps to the next entry.
+    let from = [0x48, 0x83, 0xc2, 0x08];
+    let to = [0x48, 0x83, 0xc2, 0x10];
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.cell_search().add.rva;
+            let bytes: [u8; 0x100] = image.read_at(start).expect("what puts a shape in");
+            let next = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the list is gone through") as u32;
+            vec![(start + next, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["cell search"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_place_of_an_effect_s_version_turns_off_the_light_place_alone() {
+    // The version of an effect's place. Whoever draws the effect compares it to see whether the place changed.
+    let from = 0x174u32.to_le_bytes();
+    let to = 0x176u32.to_le_bytes();
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.light_place().drawn.rva;
+            let bytes: [u8; 0x60] = image
+                .read_at(start)
+                .expect("the start of what draws an effect");
+            let version = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the version is compared") as u32;
+            vec![(start + version, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["light place"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_flag_the_weld_tool_looks_at_turns_off_the_weld_aim_alone() {
+    // `test byte ptr [rax], 2` right after the call.
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let after = exe.weld_aim().flags_call.rva + 5;
+            let test: [u8; 3] = image.read_at(after).expect("the test of the flags");
+            assert_eq!(test, [0xf6, 0x00, 0x02], "{}", exe.version);
+            vec![(after + 2, vec![0x04])]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["weld aim"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_size_of_a_mesh_turns_off_the_texture_mark_alone() {
+    // The stride from one mesh of a level to the next.
+    let from = 0x128u32.to_le_bytes();
+    let to = 0x130u32.to_le_bytes();
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.texture_mark().mark.rva;
+            let bytes: [u8; 0xce] = image.read_at(start).expect("what marks a level");
+            let next = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the meshes are gone through") as u32;
+            vec![(start + next, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["texture mark"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn another_bit_of_an_effect_that_ended_turns_off_the_thruster_ray_alone() {
+    // `test byte ptr [rax], 5`: the instance is stopping or has ended.
+    let from = [0xf6, 0x00, 0x05];
+    let to = [0xf6, 0x00, 0x09];
+    for exe in stored() {
+        let found = mutant(exe, |image| {
+            let start = exe.thruster_ray().plays.rva;
+            let bytes: [u8; 0x34] = image.read_at(start).expect("whether an effect plays");
+            let test = bytes
+                .windows(from.len())
+                .position(|window| window == from)
+                .expect("the instances are looked at") as u32;
+            vec![(start + test, to.to_vec())]
+        });
+        assert_eq!(
+            changed(&exe.discovery, &found),
+            ["thruster ray"],
+            "{}",
+            exe.version
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
+fn a_changed_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pairs_and_the_two_that_go_by_its_points()
+ {
     for exe in stored() {
         let slot = exe.trigger_pairs().process_slot_rva + (MANIFOLDS_SLOT - PROCESS_SLOT) * 8;
         let found = mutant(exe, |image| {
@@ -283,7 +692,7 @@ fn a_changed_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pair
         });
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -304,7 +713,8 @@ fn a_changed_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pair
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_changed_own_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pairs_alone() {
+fn a_changed_own_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_pairs_and_the_two_that_go_by_its_points()
+ {
     const OWN_MANIFOLD: [u8; 4] = [0x80, 0x79, 0x58, 0x00];
     for exe in stored() {
         let slot = exe.trigger_pairs().process_slot_rva + (MANIFOLDS_SLOT - PROCESS_SLOT) * 8;
@@ -322,7 +732,7 @@ fn a_changed_own_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_
         });
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -343,7 +753,8 @@ fn a_changed_own_manifold_offset_in_get_all_contact_manifolds_turns_off_trigger_
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_changed_user_pointer_offset_in_the_contact_processed_callback_turns_off_trigger_pairs_alone() {
+fn a_changed_user_pointer_offset_in_the_contact_processed_callback_turns_off_the_water_s_three_levers()
+ {
     // cmp qword [rdx+0x120], 0: the callback's first read of an object's user pointer, its disp32 after the opcode
     // and ModRM.
     const CMP_RDX: [u8; 2] = [0x83, 0xba];
@@ -359,7 +770,7 @@ fn a_changed_user_pointer_offset_in_the_contact_processed_callback_turns_off_tri
         });
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -373,7 +784,7 @@ fn a_changed_user_pointer_offset_in_the_contact_processed_callback_turns_off_tri
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_renumbered_water_trigger_type_turns_off_trigger_pairs_alone() {
+fn a_renumbered_water_trigger_type_turns_off_the_water_s_three_levers() {
     for exe in stored() {
         let vtable = exe.trigger_pairs().water_trigger_vtable_rva;
         let found = mutant(exe, |image| {
@@ -385,7 +796,7 @@ fn a_renumbered_water_trigger_type_turns_off_trigger_pairs_alone() {
         });
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -406,14 +817,14 @@ fn a_renumbered_water_trigger_type_turns_off_trigger_pairs_alone() {
 
 #[test]
 #[ignore = "needs the game's exes: RETROFIT_GAME_EXES=<folder>"]
-fn a_hooked_process_collision_slot_turns_off_trigger_pairs_alone() {
+fn a_hooked_process_collision_slot_turns_off_trigger_pairs_and_the_two_that_go_by_its_points() {
     const HOOK: u64 = 0x7ff8_0000_5000;
     for exe in stored() {
         let slot = exe.trigger_pairs().process_slot_rva;
         let found = mutant(exe, |_| vec![(slot, HOOK.to_le_bytes().to_vec())]);
         assert_eq!(
             changed(&exe.discovery, &found),
-            ["trigger pairs"],
+            ["trigger pairs", "trigger walk", "trigger once"],
             "{}",
             exe.version
         );
@@ -551,14 +962,14 @@ fn a_changed_level_switch_or_setting_check_turns_off_level_hold_and_what_shares_
         // Each test for Advanced (`cmp ..., 8` after the site) compares with 7 instead: the world's after its 6-byte
         // load, the setting's after `cmp esi, 0xb; ja; mov eax, esi`. The alert reads its manager in the setting
         // check's function, so it turns off too; the readout reads the physics level through both functions' offsets,
-        // so it keeps running without the level.
+        // so it keeps running without the level. `trigger_once` finds the triggers' manager in the physics step.
         for (site, level_at, place, function, features) in [
             (
                 &sites.world_read,
                 8,
                 place::WORLD_LEVEL_READ,
                 function::PHYSICS_STEP,
-                &["level hold", "readout"][..],
+                &["trigger once", "level hold", "readout"][..],
             ),
             (
                 &sites.setting_check,

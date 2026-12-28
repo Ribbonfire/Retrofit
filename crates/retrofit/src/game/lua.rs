@@ -51,6 +51,50 @@ impl LuaApi {
     }
 }
 
+/// `lua_Debug`.
+#[repr(C)]
+pub struct LuaDebug {
+    event: c_int,
+    name: *const c_char,
+    name_what: *const c_char,
+    what: *const c_char,
+    /// The name the function's source was loaded under, behind a mark.
+    pub source: *const c_char,
+    pub current_line: c_int,
+    upvalues: c_int,
+    line_defined: c_int,
+    last_line_defined: c_int,
+    short_source: [c_char; 60],
+    call: c_int,
+}
+
+impl LuaDebug {
+    pub fn new() -> Self {
+        // SAFETY: numbers and pointers, for which zero is a value.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+/// What tells a C function which script line called it.
+#[derive(Clone, Copy)]
+pub struct CallerApi {
+    pub get_stack: unsafe extern "C" fn(*mut LuaState, c_int, *mut LuaDebug) -> c_int,
+    pub get_info: unsafe extern "C" fn(*mut LuaState, *const c_char, *mut LuaDebug) -> c_int,
+}
+
+impl CallerApi {
+    /// Both entry points from `module`; the error names the first one it does not export.
+    pub fn resolve(module: HMODULE) -> Result<Self, &'static CStr> {
+        // SAFETY: each field's type is that function's own C signature in LuaJIT 2.1's headers.
+        unsafe {
+            Ok(Self {
+                get_stack: export(module, c"lua_getstack")?,
+                get_info: export(module, c"lua_getinfo")?,
+            })
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

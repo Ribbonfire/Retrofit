@@ -21,6 +21,22 @@ clamped.
 | [`trigger_contacts`](#trigger_contacts) | `on` | `on`, `check`, `off` |
 | [`trigger_pairs`](#trigger_pairs) | `on` | `on`, `check`, `off` |
 | [`body_index`](#body_index) | `on` | `on`, `check`, `off` |
+| [`impulse_queue`](#impulse_queue) | `on` | `on`, `check`, `off` |
+| [`trigger_walk`](#trigger_walk) | `on` | `on`, `check`, `off` |
+| [`trigger_once`](#trigger_once) | `on` | `on`, `check`, `off` |
+| [`part_cull`](#part_cull) | `on` | `on`, `check`, `off` |
+| [`buoyancy`](#buoyancy) | `on` | `on`, `check`, `off` |
+| [`tree_insert`](#tree_insert) | `on` | `on`, `check`, `off` |
+| [`sensor_keep`](#sensor_keep) | `on` | `on`, `check`, `off` |
+| [`lift_aim`](#lift_aim) | `on` | `on`, `check`, `off` |
+| [`lift_place`](#lift_place) | `on` | `on`, `check`, `off` |
+| [`ignored_touch`](#ignored_touch) | `on` | `on`, `check`, `off` |
+| [`cell_search`](#cell_search) | `on` | `on`, `check`, `off` |
+| [`thruster_ray`](#thruster_ray) | `on` | `on`, `check`, `off` |
+| [`texture_mark`](#texture_mark) | `on` | `on`, `check`, `off` |
+| [`light_place`](#light_place) | `on` | `on`, `check`, `off` |
+| [`weld_aim`](#weld_aim) | `on` | `on`, `check`, `off` |
+| [`row_solve`](#row_solve) | `on` | `on`, `check`, `off` |
 | [`hold`](#hold) | `on` | `on`, `measure`, `off` |
 | [`lua_jit`](#lua_jit) | `1` | `1`, `0` |
 | [`physics_level`](#physics_level) | `auto` | `auto`, `keep` |
@@ -50,8 +66,10 @@ its own keys say. `1` leaves each of its features to its own key. All three are 
 [MODS panel](mods-panel.md) write them.
 
 `optimization` is the speed-ups and the physics level: `physics_level`, `mode`, `body`, `split`, `manifolds`,
-`tree_pairs`, `trigger_contacts`, `trigger_pairs`, `body_index`, `hold` and `lua_jit`. With `0` the Keep Advanced and
-Physics speed-up rows go too.
+`tree_pairs`, `trigger_contacts`, `trigger_pairs`, `body_index`, `impulse_queue`, `trigger_walk`, `trigger_once`,
+`part_cull`, `buoyancy`, `tree_insert`, `sensor_keep`, `lift_aim`, `lift_place`, `ignored_touch`, `cell_search`,
+`thruster_ray`, `texture_mark`, `light_place`, `weld_aim`, `row_solve`, `hold` and `lua_jit`. With `0` the Keep
+Advanced and Physics speed-up rows go too.
 
 `outfit` is the character menu: `community_skins`, `seen_skins`, `gender_toggle` and `backpack_none`. With `0` the
 Community Skins row goes too, and every character wears vanilla items.
@@ -110,6 +128,105 @@ per physics thread.
 Finding a body by its id. `on` answers from a map of the world's bodies, and the game's scan still runs for an id the
 map does not hold. `check` lets the scan answer every lookup and counts the lookups where the map would have given
 another entry. `off` installs nothing. The log's counts trail by fewer than 4096 lookups per thread.
+
+### `impulse_queue`
+
+How the impulses queued during a tick, such as the water's push on every part, get to the next one. `on` passes the
+whole queue on. `check` lets the game copy it and counts the ticks where the impulses differ from Retrofit's. `off`
+installs nothing.
+
+### `trigger_walk`
+
+The walk over a creation's parts against the water. `on` leaves out the parts whose manifold still holds a point, which
+`trigger_pairs` would skip a moment later. `check` lets the game walk every part and counts the walks where the rest of
+the parts, or their order, differ from Retrofit's. `off` installs nothing. Needs `trigger_pairs=on`.
+
+### `trigger_once`
+
+A creation of 64 parts or more against the water. The game computes this contact twice a tick, once in the physics step
+and once for the water's own list, and uses only the second. `on` skips the first, and can also skip the second while a
+part of the creation is well under water. `check` lets the game compute both. It counts how often the game reads the
+first one's points, and the creations that should have touched the water but did not. `off` installs nothing.
+
+### `part_cull`
+
+The test of each part of a creation against the views of the camera and the shadow maps. `on` tests four parts at once.
+`check` lets the game test them one by one and counts the lists that differ from Retrofit's in content or order. `off`
+installs nothing.
+
+### `buoyancy`
+
+The water's push on every part of the creations in it. `on` computes it in Retrofit's own loop with the game's
+arithmetic and queues the same impulses. `check` lets the game compute it and counts the pushes that differ in any bit.
+`off` installs nothing. A creation whose push cannot be computed this way is left to the game.
+
+### `tree_insert`
+
+Adding or removing a block, after which the game rebuilds the creation's collision shape. `on` finds each part's place
+in the shape's tree without waiting for memory on every level. `check` also runs the game's search and counts the places
+that differ. `off` installs nothing.
+
+### `sensor_keep`
+
+What each sensor sees, worked out every tick. With `on`, a sensor repeats its last result while the creations near it
+are the same and none of them has moved or changed. Sensors near a character or terrain are left to the game. `check`
+lets the game work out all of them and counts the results that differ. `off` installs nothing.
+
+### `lift_aim`
+
+The lift pointed at a big creation, or carrying one. Every frame its script checks whether each part can be lifted. With
+`on` it gets one part of each kind to check. `check` gives it all of them and counts the times the short list would have
+led to another answer. `off` installs nothing. If a mod has changed how the lift's script goes through the parts, the
+script gets the full list.
+
+### `lift_place`
+
+A big creation placed on the lift, or changed while it stands there, which can freeze the picture for seconds. For each
+of its bodies the game searches all parts for one that is on the lift. `on` tries the part found last time first and
+speeds up the search. `check` lets the game search every time and counts the answers that differ. `off` installs
+nothing.
+
+### `ignored_touch`
+
+A big creation carried by the lift close to where it was picked up. Every frame the game tests what it would touch, and
+computes the contacts with its old body only to ignore them. `on` skips objects that are going to be ignored. `check`
+computes them and counts the answers this would have changed. `off` installs nothing.
+
+### `cell_search`
+
+A big creation placed on the lift. The game adds every part to a list for the square of ground below it, after searching
+that list for a duplicate. `on` compares four entries at once. `check` runs both searches and counts the differences.
+`off` installs nothing.
+
+### `thruster_ray`
+
+The ray every creative thruster casts along its flame each tick to place the dust effect, even when it is not firing.
+`on` skips it for a thruster with no flame and no dust. `check` casts every ray and counts the skipped ones after which
+the effect did show. `off` installs nothing.
+
+### `texture_mark`
+
+The marks that tell the game which meshes and textures are in use and at what detail, written for every part in sight in
+every view. `on` marks a model once per view, and again only for a part that shows it larger. `check` lets the game mark
+every part and compares. `off` installs nothing.
+
+### `light_place`
+
+The position of every lamp's light, computed each frame. `on` skips a lamp if neither it nor its body has moved since
+the last frame. `check` lets the game compute every lamp and compares. `off` installs nothing.
+
+### `weld_aim`
+
+The weld tool pointed at a big creation. Every frame the game checks whether each part can be welded. With `on`, one
+part of each kind in a body is checked and stands for the rest. `check` has all of them checked and counts the bodies
+where the answer differs. `off` installs nothing.
+
+### `row_solve`
+
+The solver that goes over joints and contacts row by row. The Simple physics levels use it for every creation, Smart for
+one with very many contacts. `on` runs the same arithmetic without writing the rows that change nothing. It needs a CPU
+with AVX2 and FMA. `check` lets the game solve and counts the results that differ from Retrofit's. `off` installs
+nothing.
 
 ### `hold`
 
@@ -323,11 +440,13 @@ given.
 
 `-noretrofit` turns Retrofit off without touching any file.
 
-`-noretrofitspeedup` leaves out only the speed-ups: the solver with its body path and split, `manifolds`,
-`tree_pairs`, `trigger_contacts`, `trigger_pairs`, `body_index`, the motor hold and LuaJIT. Everything else runs. That
-includes the options rows (except Physics speed-up, which is not there then), the performance readout, the Backpack
-"None" tile, big maps, the notices and the updater. With the readout on, the same counters can measure the game with
-and without the speed-ups. Detailed then says "Physics speed-up: Off".
+`-noretrofitspeedup` leaves out only the speed-ups: the solver with its body path and split, `manifolds`, `tree_pairs`,
+`trigger_contacts`, `trigger_pairs`, `body_index`, `impulse_queue`, `trigger_walk`, `trigger_once`, `part_cull`,
+`buoyancy`, `tree_insert`, `sensor_keep`, `lift_aim`, `lift_place`, `ignored_touch`, `cell_search`, `thruster_ray`,
+`texture_mark`, `light_place`, `weld_aim`, `row_solve`, the motor hold and LuaJIT. Everything else runs. That includes
+the options rows (except Physics speed-up, which is not there then), the performance readout, the Backpack "None" tile,
+big maps, the notices and the updater. With the readout on, the same counters can measure the game with and without the
+speed-ups. Detailed then says "Physics speed-up: Off".
 
 Other DLL mods stay on with either option. A mod that changes the same code as a speed-up may take its place while
 Retrofit's stays out. FastPhysics, SM-EnableJIT and the standalone hold (`vsr_hold.dll`) are such mods.
@@ -339,7 +458,7 @@ look for a setting:
 
 | Setting | Log line |
 | --- | --- |
-| `tree_pairs`, `trigger_contacts`, `trigger_pairs`, `body_index`, `manifolds`, `split`, `body` | `stack:` |
+| `tree_pairs`, `trigger_contacts`, `trigger_pairs`, `body_index`, `impulse_queue`, `trigger_walk`, `trigger_once`, `part_cull`, `buoyancy`, `tree_insert`, `sensor_keep`, `lift_aim`, `lift_place`, `ignored_touch`, `cell_search`, `thruster_ray`, `texture_mark`, `light_place`, `weld_aim`, `row_solve`, `manifolds`, `split`, `body` | `stack:` |
 | `physics_level` | `physics level:` |
 | `backpack_none` | `backpack none:` |
 | `gender_toggle` | `gender toggle:` |
@@ -418,7 +537,7 @@ keeps running. The log says when Steam answered and what.
 
 ### Updates
 
-An update Retrofit downloaded shows in the game's alert line, for example "Retrofit 1.0.1 downloaded, applies after a
+An update Retrofit downloaded shows in the game's alert line, for example "Retrofit 1.1.0 downloaded, applies after a
 restart." It appears three seconds after a world's loading screen lifts, once no other alert is showing. If you visit
 the main menu first, it shows there instead, at more length, in a message box.
 
@@ -442,7 +561,7 @@ version.
 ### The main menu line
 
 At the main menu Retrofit puts its own line just above the game's version line at the foot of the screen. It uses the
-same small white text and the game's language: "Retrofit 1.0.1. Physics speed-up: works".
+same small white text and the game's language: "Retrofit 1.1.0. Physics speed-up: works".
 
 "works in part" shows in yellow, with the reason, while some speed-ups run but Retrofit's solver does not. The reasons
 are a CPU without AVX2/FMA3, a game version Retrofit does not know, another mod in its place, an error of its own, or

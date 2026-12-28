@@ -10,6 +10,7 @@ use std::ffi::c_void;
 use std::mem::offset_of;
 
 use super::islands::{self, CollisionObject, NO_CONTACT_RESPONSE};
+use crate::game::buoyancy::Matrix;
 
 /// `btManifoldPoint`'s size: the stride of a manifold's point array.
 pub const POINT_SIZE: usize = 0xd0;
@@ -17,16 +18,19 @@ pub const POINT_SIZE: usize = 0xd0;
 pub const COMBINED_FRICTION: usize = 0x54;
 pub const COMBINED_RESTITUTION: usize = 0x60;
 
-/// `btCollisionObjectWrapper`, up to its collision object. A compound's algorithms wrap each child with the compound's
-/// wrapper as parent; a body the dispatcher pairs directly has no parent.
+/// `btCollisionObjectWrapper`, up to its transform. A compound's algorithms wrap each child with the compound's wrapper
+/// as parent; a body the dispatcher pairs directly has no parent.
 #[repr(C)]
 pub struct ObjectWrapper {
     parent: *const ObjectWrapper,
-    _shape: *const c_void,
+    shape: *const c_void,
     object: *const CollisionObject,
+    place: *const Matrix,
 }
 
+const _: () = assert!(offset_of!(ObjectWrapper, shape) == 0x08);
 const _: () = assert!(offset_of!(ObjectWrapper, object) == 0x10);
+const _: () = assert!(offset_of!(ObjectWrapper, place) == 0x18);
 
 /// `ContactAddedCallback`: the stored point, then each object's wrapper, part id and index.
 pub type ContactAddedFn = unsafe extern "C-unwind" fn(
@@ -86,6 +90,34 @@ pub unsafe fn has_parent(wrapper: *const ObjectWrapper) -> bool {
     unsafe { !(*wrapper).parent.is_null() }
 }
 
+/// The wrapper's shape: the whole body's, or one child's.
+///
+/// # Safety
+/// The wrapper points at a live wrapper.
+pub unsafe fn shape(wrapper: *const ObjectWrapper) -> *const c_void {
+    // SAFETY: the caller's contract.
+    unsafe { (*wrapper).shape }
+}
+
+/// The wrapper's body.
+///
+/// # Safety
+/// The wrapper points at a live wrapper.
+pub unsafe fn object(wrapper: *const ObjectWrapper) -> *const CollisionObject {
+    // SAFETY: the caller's contract.
+    unsafe { (*wrapper).object }
+}
+
+/// The transform of the wrapper's shape in the world: three basis rows, then the origin. A row's product with a point
+/// in the shape, plus the origin, gives one world coordinate.
+///
+/// # Safety
+/// The wrapper points at a live wrapper, and nothing moves its body while the reference is used.
+pub unsafe fn place<'a>(wrapper: *const ObjectWrapper) -> &'a Matrix {
+    // SAFETY: the caller's contract; a wrapper always has a transform.
+    unsafe { &*(*wrapper).place }
+}
+
 /// Whether two copies of one point differ outside its combined friction and restitution.
 pub fn differs_beyond_material(before: &[u8; POINT_SIZE], after: &[u8; POINT_SIZE]) -> bool {
     let material = [
@@ -104,9 +136,18 @@ impl ObjectWrapper {
     pub fn over(object: &CollisionObject) -> Self {
         Self {
             parent: std::ptr::null(),
-            _shape: std::ptr::null(),
+            shape: std::ptr::null(),
             object,
+            place: std::ptr::null(),
         }
+    }
+
+    pub fn at(self, place: &Matrix) -> Self {
+        Self { place, ..self }
+    }
+
+    pub fn with_shape(self, shape: *const c_void) -> Self {
+        Self { shape, ..self }
     }
 
     /// The wrapper of a compound's part, `parent` the compound's wrapper.
@@ -127,15 +168,19 @@ pub mod test_proxies {
     pub const WATER_VTABLE: usize = 0x7172_d368;
     pub const CHARACTER_VTABLE: usize = 0x7174_c310;
 
-    /// A physics proxy in test memory. Only the vtable pointer is needed to check its class.
+    /// A physics proxy in test memory. The vtable pointer gives its class, and the rest leaves room for a trigger's id.
     #[repr(C)]
     pub struct TestProxy {
         vtable: usize,
+        _rest: [usize; 6],
     }
 
     impl TestProxy {
         pub fn with_vtable(vtable: usize) -> Self {
-            Self { vtable }
+            Self {
+                vtable,
+                _rest: [0; 6],
+            }
         }
 
         pub fn pointer(&self) -> *const c_void {

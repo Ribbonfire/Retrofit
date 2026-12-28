@@ -19,6 +19,7 @@ use super::generate::inside;
 use super::model::{Function, Route};
 use super::pdata::FunctionTable;
 use super::reference::{ALL, FUNCTIONS, TICK_COUNTERS, function, place};
+use super::routes::{CALL, JUMP, rel32};
 use super::*;
 use crate::game::build::{
     AlertSites, DIRECTORY_MANAGER_RVA, DROPDOWN_CALLBACK, DROPDOWN_ROW_SIZE, GUI_MANAGER_OFFSET,
@@ -200,6 +201,55 @@ fn an_exe_without_a_function_table_gives_no_feature_and_says_why() {
     );
     assert_eq!(found.body_index, missing(name(function::BODY_LOOKUP), none));
     assert_eq!(
+        found.impulse_queue,
+        missing(name(function::IMPULSE_MOVE), none)
+    );
+    assert_eq!(found.row_solve, missing(name(function::ROW_SETUP), none));
+    assert_eq!(found.buoyancy, missing(name(function::WATER_TICK), none));
+    assert_eq!(
+        found.part_cull,
+        missing(name(function::CULL_WIDE_PARTS), none)
+    );
+    assert_eq!(
+        found.trigger_once,
+        missing(name(function::CONTACT_PROCESSED), none)
+    );
+    assert_eq!(
+        found.tree_insert,
+        missing(name(function::TREE_INSERT), none)
+    );
+    assert_eq!(
+        found.sensor_keep,
+        missing(name(function::PROXY_CREATE), none)
+    );
+    assert_eq!(
+        found.lift_aim,
+        missing(name(function::SHAPE_ARGUMENT), none)
+    );
+    assert_eq!(
+        found.lift_place,
+        missing(name(function::BODIES_FREED), none)
+    );
+    assert_eq!(
+        found.ignored_touch,
+        missing(name(function::CONTACT_VISIT), none)
+    );
+    assert_eq!(
+        found.cell_search,
+        missing(name(function::SHAPE_CELLS), none)
+    );
+    assert_eq!(
+        found.thruster_ray,
+        missing(name(function::THRUSTER_STEP), none)
+    );
+    assert_eq!(found.texture_mark, missing(name(function::MESH_MARK), none));
+    assert_eq!(found.light_place, missing(name(function::PART_BODY), none));
+    assert_eq!(found.weld_aim, missing(name(function::SHAPE_BODY), none));
+    assert_eq!(
+        found.trigger_walk,
+        missing(name(function::TREE_INSERT), none)
+    );
+    assert_eq!(
         found.level_hold,
         missing(name(function::PHYSICS_STEP), none)
     );
@@ -323,6 +373,28 @@ fn changed(original: &Discovery, mutant: &Discovery) -> Vec<&'static str> {
             mutant.trigger_pairs == original.trigger_pairs,
         ),
         ("body index", mutant.body_index == original.body_index),
+        (
+            "impulse queue",
+            mutant.impulse_queue == original.impulse_queue,
+        ),
+        ("trigger walk", mutant.trigger_walk == original.trigger_walk),
+        ("trigger once", mutant.trigger_once == original.trigger_once),
+        ("part cull", mutant.part_cull == original.part_cull),
+        ("buoyancy", mutant.buoyancy == original.buoyancy),
+        ("tree insert", mutant.tree_insert == original.tree_insert),
+        ("sensor keep", mutant.sensor_keep == original.sensor_keep),
+        ("lift aim", mutant.lift_aim == original.lift_aim),
+        ("lift place", mutant.lift_place == original.lift_place),
+        (
+            "ignored touch",
+            mutant.ignored_touch == original.ignored_touch,
+        ),
+        ("cell search", mutant.cell_search == original.cell_search),
+        ("thruster ray", mutant.thruster_ray == original.thruster_ray),
+        ("texture mark", mutant.texture_mark == original.texture_mark),
+        ("light place", mutant.light_place == original.light_place),
+        ("weld aim", mutant.weld_aim == original.weld_aim),
+        ("row solve", mutant.row_solve == original.row_solve),
         ("level hold", mutant.level_hold == original.level_hold),
         ("page rows", mutant.page_rows == original.page_rows),
         ("display page", mutant.display_page == original.display_page),

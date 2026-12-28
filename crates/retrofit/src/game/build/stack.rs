@@ -1,6 +1,5 @@
-//! The places the optimization levers need: the island manager's vtable, which has no RTTI and is recognised by the
-//! single .rdata qword holding addManifoldsToIslands; the functions the manifold and tree-pair replacements call or
-//! stand in for; and the calls they retarget.
+//! The places of the speed-ups beside the solver, one struct per lever: the functions it calls or replaces, and the
+//! calls, vtable slots and address loads it takes over. Discovery finds them.
 
 use super::Site;
 
@@ -125,6 +124,254 @@ pub struct BodyIndexSites {
     /// The lookup's entry and first 16 bytes: four whole instructions that none of its own jumps land inside. Patched
     /// with a jump to the index.
     pub lookup: Site,
+}
+
+/// The turn of a world's impulse queues, once a tick. The digests of the turn, of the deque move it calls and of the
+/// clearing below that pin the queues' offsets, their fields and their blocks of 128 bytes per impulse.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImpulseQueueSites {
+    /// The turn, whose only argument is the world's physics. Never patched: the lever calls it.
+    pub turn: Site,
+    /// The turn's only call, in the update that runs it for every world. Retargeted to the lever.
+    pub turn_call: Site,
+}
+
+/// The compound's walk over its children against another body's box, and the leaf function it calls for each child it
+/// reaches. The digests of the surrounding compound algorithm, of addChildShape and of the tree's insert pin the layout
+/// the lever reads: the pairs, the children and their leaves, and the nodes' links.
+#[derive(Debug, PartialEq, Eq)]
+pub struct TriggerWalkSites {
+    /// The walk's entry. Never patched: the lever calls it for every walk it does not take over.
+    pub walk: Site,
+    /// The walk's only call, in the compound algorithm. Retargeted to the lever.
+    pub walk_call: Site,
+    /// The leaf function's entry. Never patched: the lever calls it for each part it does not skip.
+    pub leaf: Site,
+    /// The walk's only call of the leaf function. Check mode retargets it to a recorder.
+    pub leaf_call: Site,
+    /// addChildShape, which gives each child its leaf in the tree. Never patched.
+    pub child_add: Site,
+    /// The convex-convex algorithm's vtable, by which the lever recognizes an algorithm whose point `trigger_pairs`
+    /// keeps.
+    pub convex_vtable_rva: u32,
+    /// WaterAreaTriggerProxy's vtable, as in `TriggerPairSites`.
+    pub water_trigger_vtable_rva: u32,
+}
+
+/// The compound algorithm's vtable slots used for a creation's pair with the water. The digests of processCollision and
+/// of the game's read of each trigger's contents pin what the lever reads: which of the two bodies is the creation, its
+/// parts and their algorithms, the water's own list of pairs, and what that read needs from a contact point. Only the
+/// slots are written.
+#[derive(Debug, PartialEq, Eq)]
+pub struct TriggerOnceSites {
+    pub process: Site,
+    pub process_slot_rva: u32,
+    /// getAllContactManifolds. Check mode hooks its slot too.
+    pub manifolds: Site,
+    pub manifolds_slot_rva: u32,
+    /// The function that reads what each trigger holds, the only one that uses a trigger's own list of pairs. Never
+    /// patched.
+    pub look: Site,
+    /// The lookup of a water by its number, and the read of the pointer to the trigger manager the lookup takes.
+    pub find_water_rva: u32,
+    pub triggers_read: Site,
+    /// As in `TriggerWalkSites`: tells the class of a part's algorithm.
+    pub convex_vtable_rva: u32,
+    /// WaterAreaTriggerProxy's vtable, as in `TriggerPairSites`.
+    pub water_trigger_vtable_rva: u32,
+}
+
+/// The cull of a creation's parts for a view: the task function for each of the two kinds of group, and the `lea` that
+/// loads its address when the task is made. Each task function jumps to the one that does the work, whose digest pins
+/// the layout the lever reads and the test it repeats.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PartCullSites {
+    /// The call of the function that makes the tasks, in the cull of a view. Never patched: it identifies that
+    /// function, because another class has one with the same code.
+    pub tasks_call: Site,
+    /// `lea rax, [wide]`. Retargeted to the lever.
+    pub wide_load: Site,
+    /// The task's function. Never patched: the lever calls it when it is off or in check mode.
+    pub wide: Site,
+    /// The same two for the narrow groups.
+    pub narrow_load: Site,
+    pub narrow: Site,
+}
+
+/// The game's loop over the parts of the creations in one water, the functions it calls per creation and per part, and
+/// the instances it reads. Their digests pin what the lever reads and the order of the arithmetic it repeats. The calls
+/// are retargeted to the lever; the functions are never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct BuoyancySites {
+    /// The loop, and its call in the tick.
+    pub water_call: Site,
+    pub water: Site,
+    /// The lookup of a water by its number.
+    pub find_water_rva: u32,
+    /// The lookups of the creation's body and of its rigid body. The loop skips a creation that has no rigid body.
+    pub find_body_rva: u32,
+    pub find_rigid_call: Site,
+    pub find_rigid_rva: u32,
+    pub find_world_rva: u32,
+    /// Returns the transform of a part's body.
+    pub transform: Site,
+    /// Returns a part's place in its body.
+    pub place: Site,
+    /// Converts a part's matrix to a rotation.
+    pub rotation: Site,
+    /// Computes the push on a part.
+    pub force_rva: u32,
+    /// Updates a part's flags once it is in water.
+    pub flags_call: Site,
+    pub flags_rva: u32,
+    /// Pushes an impulse into the queue.
+    pub queue_call: Site,
+    pub queue_rva: u32,
+    /// The reads of the pointers to the parts' densities by kind, to the worlds, and to the listener told of flag
+    /// changes.
+    pub densities_read: Site,
+    pub worlds_read: Site,
+    pub listener_read: Site,
+}
+
+/// insertleaf and its call in btDbvt::insert. The digest of insertleaf pins the walk and the arithmetic that steers it.
+/// The call is retargeted to the lever; the function is never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct TreeInsertSites {
+    pub insert_leaf_call: Site,
+    pub insert_leaf: Site,
+}
+
+/// The call by which the script function `getShapes` finds its body argument, the function called, the script function
+/// `liftable`, and the read of a shape's flags. Their digests pin that `liftable` depends only on the body and the kind
+/// of part. The call is retargeted to the lever; the functions are never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LiftAimSites {
+    pub body_argument_call: Site,
+    pub body_argument: Site,
+    pub liftable: Site,
+    pub shape_flags: Site,
+}
+
+/// The test of whether the lift still holds a body's creation, the function that collects the creation's bodies, and
+/// the call of each; the function that rotates a box, the call of the box overlap test, and the read of a shape's
+/// flags. Their digests, and that of the function that frees the bodies, pin the answer and the layout of the set. The
+/// first two calls are retargeted to the lever. The functions are never patched, and the lever tries out the overlap
+/// test before its first use.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LiftPlaceSites {
+    pub held_call: Site,
+    pub held: Site,
+    pub collect_call: Site,
+    pub collect: Site,
+    pub box_turned: Site,
+    pub boxes_meet_call: Site,
+    pub shape_flags: Site,
+}
+
+/// The call that computes the contacts of one pair for a query whether an object touches anything, and the function it
+/// calls. The digests of the callback that takes the contacts and of the caller pin the fields the lever reads.
+#[derive(Debug, PartialEq, Eq)]
+pub struct IgnoredTouchSites {
+    pub pair_call: Site,
+    pub pair: Site,
+    pub callback_vtable_rva: u32,
+}
+
+/// The call that enters a shape into each ground square it overlaps, the function that enters it into one, and that
+/// function's callees: the hash of a square, the search for it, the append to its list, and the mark that the square
+/// changed. The digests pin the list's fields. The call is retargeted to the lever; the functions are never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct CellSearchSites {
+    pub add_call: Site,
+    pub add: Site,
+    pub hash: Site,
+    pub find: Site,
+    pub push: Site,
+    pub mark: Site,
+}
+
+/// A thruster's step with its vtable slot, the step's call of the ray along the flame, the ray function, and the test
+/// whether an effect plays. The digests of the step and of that test pin the fields of the two effects.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ThrusterRaySites {
+    pub step_slot_rva: u32,
+    pub step_rva: u32,
+    pub ray_call: Site,
+    pub ray: Site,
+    pub plays: Site,
+}
+
+/// The function that lists the parts in sight with its call, and the function that marks a level of detail as used with
+/// its two calls. Its digest and that of the function that marks a mesh pin the marks. `lists_call` is never patched;
+/// discovery only uses it to reach the others.
+#[derive(Debug, PartialEq, Eq)]
+pub struct TextureMarkSites {
+    pub lists_call: Site,
+    pub list_call: Site,
+    pub list: Site,
+    pub first_call: Site,
+    pub last_call: Site,
+    pub mark: Site,
+}
+
+/// The walk over a world's controllers with its two calls, a lamp's step with its slots in the two vtables that hold
+/// it, and the read of a body's place. The digests pin the fields read, and that the drawing code uses an effect's
+/// place counter only as a version number. `drawn`, where the drawing code reads that place, is never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LightPlaceSites {
+    pub first_walk_call: Site,
+    pub last_walk_call: Site,
+    pub walk: Site,
+    pub lamp_slot_rva: u32,
+    pub headlight_slot_rva: u32,
+    pub lamp_rva: u32,
+    pub body_place: Site,
+    pub drawn: Site,
+}
+
+/// The weld tool's call that reads the flags of each part of the creation it points at, and the function it calls.
+#[derive(Debug, PartialEq, Eq)]
+pub struct WeldAimSites {
+    pub flags_call: Site,
+    pub shape_flags: Site,
+}
+
+/// A body's vtable and its slot for `setCollisionShape`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct BodyVtable {
+    pub rva: u32,
+    pub set_shape_slot_rva: u32,
+}
+
+/// A sensor's call of the world's sweep, the sweep, and the sweep's step for one object. Their digests, and those of
+/// the functions that number a proxy and take a sensor's hit, pin what the lever compares and keeps. The call and the
+/// vtable slots that assign a body its shape are taken over by the lever; the functions are never patched.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SensorKeepSites {
+    pub sweep_call: Site,
+    pub sweep: Site,
+    pub step: Site,
+    /// The constructor of a rigid body, and the `lea` that loads the vtable in the constructor it calls, that of a
+    /// plain collision object.
+    pub rigid_made: Site,
+    pub object_vtable_lea: Site,
+    /// The two classes of body in a world: `btRigidBody`, and plain `btCollisionObject` for what never moves.
+    pub bodies: [BodyVtable; 2],
+    /// `setCollisionShape`, the same function in both classes.
+    pub set_shape_rva: u32,
+}
+
+/// The solver that goes through an island's joints and contacts row by row: the vtable slot of its iterations function,
+/// that function, and the two functions that solve a row. The digests of the setup and of the single iteration pin what
+/// the lever reads. Only the slot is written.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RowSolveSites {
+    pub slot_rva: u32,
+    pub iterations: Site,
+    /// The function for a row with two limits, and the one for a row with only the lower limit.
+    pub both_limits: Site,
+    pub lower_limit: Site,
 }
 
 #[cfg(test)]

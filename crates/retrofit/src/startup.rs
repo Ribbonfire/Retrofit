@@ -178,6 +178,36 @@ fn install(started: &Started, began: Instant) -> bool {
             levers.trigger_pairs =
                 optimization::stack::trigger_pairs(&pinned, &game, config.trigger_pairs);
             levers.body_index = optimization::stack::body_index(&pinned, &game, config.body_index);
+            levers.impulse_queue =
+                optimization::stack::impulse_queue(&pinned, &game, config.impulse_queue);
+            levers.trigger_walk = optimization::stack::trigger_walk(
+                &pinned,
+                &game,
+                config.trigger_walk,
+                levers.trigger_pairs,
+            );
+            levers.trigger_once =
+                optimization::stack::trigger_once(&pinned, &game, config.trigger_once);
+            levers.part_cull = optimization::stack::part_cull(&pinned, &game, config.part_cull);
+            levers.buoyancy = optimization::stack::buoyancy(&pinned, &game, config.buoyancy);
+            levers.tree_insert =
+                optimization::stack::tree_insert(&pinned, &game, config.tree_insert);
+            levers.sensor_keep =
+                optimization::stack::sensor_keep(&pinned, &game, config.sensor_keep);
+            levers.lift_aim = optimization::stack::lift_aim(&pinned, &game, config.lift_aim);
+            levers.lift_place = optimization::stack::lift_place(&pinned, &game, config.lift_place);
+            levers.ignored_touch =
+                optimization::stack::ignored_touch(&pinned, &game, config.ignored_touch);
+            levers.cell_search =
+                optimization::stack::cell_search(&pinned, &game, config.cell_search);
+            levers.thruster_ray =
+                optimization::stack::thruster_ray(&pinned, &game, config.thruster_ray);
+            levers.texture_mark =
+                optimization::stack::texture_mark(&pinned, &game, config.texture_mark);
+            levers.light_place =
+                optimization::stack::light_place(&pinned, &game, config.light_place);
+            levers.weld_aim = optimization::stack::weld_aim(&pinned, &game, config.weld_aim);
+            levers.row_solve = optimization::stack::row_solve(&pinned, &game, config.row_solve);
             hold = optimization::hold::install(&pinned, &game, config.hold).then_some(config.hold);
             speed_up_row = speed_up::install_row(&pinned, &game, &ini);
         }
@@ -231,7 +261,7 @@ fn install(started: &Started, began: Instant) -> bool {
 fn no_speed_ups_line() -> String {
     format!(
         "speed-ups: off, the {} launch option: Retrofit's solver and its split, manifolds, tree pairs, trigger contacts \
-         and pairs, body index, motor hold and LuaJIT stay out; the rest of Retrofit runs",
+         and pairs, body index, impulse queue, trigger walk, trigger once, part cull, buoyancy, tree insert, sensor keep, lift aim, lift place, ignored touch, cell search, thruster ray, texture mark, light place, weld aim, row solve, motor hold and LuaJIT stay out; the rest of Retrofit runs",
         config::NO_SPEED_UP_OPTION
     )
 }

@@ -56,6 +56,43 @@ pub struct Config {
     /// `body_index=on|check|off`: the game's body lookup by id is answered from a map of ids instead of a scan of
     /// every body.
     pub body_index: LeverMode,
+    /// `impulse_queue=on|check|off`: the impulses queued for the next tick are handed over whole instead of copied.
+    pub impulse_queue: LeverMode,
+    /// `trigger_walk=on|check|off`: the walk over a creation's parts in the water skips parts that keep their contact
+    /// point.
+    pub trigger_walk: LeverMode,
+    /// `trigger_once=on|check|off`: the contacts of a big creation with the water are computed once a tick instead of
+    /// twice, and not at all while it surely touches the water.
+    pub trigger_once: LeverMode,
+    /// `part_cull=on|check|off`: a creation's parts are tested for visibility four at a time.
+    pub part_cull: LeverMode,
+    /// `buoyancy=on|check|off`: the loop over the parts in water looks up shared values once per creation and
+    /// prefetches.
+    pub buoyancy: LeverMode,
+    /// `tree_insert=on|check|off`: a new part's place in a body's AABB tree is found with a predictable branch.
+    pub tree_insert: LeverMode,
+    /// `sensor_keep=on|check|off`: a sensor's sweep reuses the last answer while nothing near the sensor has changed.
+    pub sensor_keep: LeverMode,
+    /// `lift_aim=on|check|off`: the lift's script checks one part of each kind for being liftable instead of every
+    /// part.
+    pub lift_aim: LeverMode,
+    /// `lift_place=on|check|off`: the test of whether the lift still holds a creation starts with the part that passed
+    /// last.
+    pub lift_place: LeverMode,
+    /// `ignored_touch=on|check|off`: a contact query skips the objects whose contacts the game would drop anyway.
+    pub ignored_touch: LeverMode,
+    /// `cell_search=on|check|off`: a part is searched for in its ground square's list four entries at a time.
+    pub cell_search: LeverMode,
+    /// `thruster_ray=on|check|off`: a thruster with nothing to show casts no ray along its flame.
+    pub thruster_ray: LeverMode,
+    /// `texture_mark=on|check|off`: a model's textures are marked as used once for all its visible parts.
+    pub texture_mark: LeverMode,
+    /// `light_place=on|check|off`: a lamp whose light is already in place is skipped.
+    pub light_place: LeverMode,
+    /// `weld_aim=on|check|off`: the weld tool checks one part of each kind for being weldable instead of every part.
+    pub weld_aim: LeverMode,
+    /// `row_solve=on|check|off`: joint and contact rows that change nothing are not written back.
+    pub row_solve: LeverMode,
     /// `body=on|check|off`: a large J-form call is solved in body space before the split and the whole call.
     pub body: LeverMode,
     /// `split=on|check|off`: a J-form call whose blocks fall into independent parts is answered part by part.
@@ -110,6 +147,22 @@ impl Default for Config {
             trigger_contacts: LeverMode::On,
             trigger_pairs: LeverMode::On,
             body_index: LeverMode::On,
+            impulse_queue: LeverMode::On,
+            trigger_walk: LeverMode::On,
+            trigger_once: LeverMode::On,
+            part_cull: LeverMode::On,
+            buoyancy: LeverMode::On,
+            tree_insert: LeverMode::On,
+            sensor_keep: LeverMode::On,
+            lift_aim: LeverMode::On,
+            lift_place: LeverMode::On,
+            ignored_touch: LeverMode::On,
+            cell_search: LeverMode::On,
+            thruster_ray: LeverMode::On,
+            texture_mark: LeverMode::On,
+            light_place: LeverMode::On,
+            weld_aim: LeverMode::On,
+            row_solve: LeverMode::On,
             body: LeverMode::On,
             split: LeverMode::On,
             physics_level: PhysicsLevel::Auto,
@@ -392,6 +445,22 @@ fn parse(text: &str) -> Loaded {
             "trigger_contacts" => set_choice(&mut config.trigger_contacts, &key, value),
             "trigger_pairs" => set_choice(&mut config.trigger_pairs, &key, value),
             "body_index" => set_choice(&mut config.body_index, &key, value),
+            "impulse_queue" => set_choice(&mut config.impulse_queue, &key, value),
+            "trigger_walk" => set_choice(&mut config.trigger_walk, &key, value),
+            "trigger_once" => set_choice(&mut config.trigger_once, &key, value),
+            "part_cull" => set_choice(&mut config.part_cull, &key, value),
+            "buoyancy" => set_choice(&mut config.buoyancy, &key, value),
+            "tree_insert" => set_choice(&mut config.tree_insert, &key, value),
+            "sensor_keep" => set_choice(&mut config.sensor_keep, &key, value),
+            "lift_aim" => set_choice(&mut config.lift_aim, &key, value),
+            "lift_place" => set_choice(&mut config.lift_place, &key, value),
+            "ignored_touch" => set_choice(&mut config.ignored_touch, &key, value),
+            "cell_search" => set_choice(&mut config.cell_search, &key, value),
+            "thruster_ray" => set_choice(&mut config.thruster_ray, &key, value),
+            "texture_mark" => set_choice(&mut config.texture_mark, &key, value),
+            "light_place" => set_choice(&mut config.light_place, &key, value),
+            "weld_aim" => set_choice(&mut config.weld_aim, &key, value),
+            "row_solve" => set_choice(&mut config.row_solve, &key, value),
             "body" => set_choice(&mut config.body, &key, value),
             "split" => set_choice(&mut config.split, &key, value),
             PHYSICS_LEVEL_KEY => set_choice(&mut config.physics_level, &key, value),
@@ -545,7 +614,7 @@ mod tests {
         let loaded = parse(
             "\u{feff}# comment\r\n; another\r\n\r\n enabled = 0 \r\noptimization = off\r\nOutfit = 0\r\nmaps = no\r\nlua_jit=OFF\r\nmode = verify\r\nhold = measure\r\n\
              manifolds = off\r\ntree_pairs = check\r\nBody = Check\r\nsplit = check\r\nphysics_level = keep\r\n\
-             trigger_contacts = check\r\ntrigger_pairs = off\r\nbody_index = check\r\nauto_update = no\r\n\
+             trigger_contacts = check\r\ntrigger_pairs = off\r\nbody_index = check\r\nimpulse_queue = off\r\ntrigger_walk = check\r\ntrigger_once = off\r\npart_cull = off\r\nbuoyancy = check\r\ntree_insert = off\r\nsensor_keep = check\r\nlift_aim = off\r\nlift_place = check\r\nignored_touch = off\r\ncell_search = check\r\nthruster_ray = off\r\ntexture_mark = check\r\nlight_place = off\r\nweld_aim = check\r\nrow_solve = check\r\nauto_update = no\r\n\
              update_source = http\r\nperformance_readout = detailed\r\nbackpack_none = off\r\ngender_toggle = no\r\n\
              big_maps = 0\r\neditor_draw_distance = 6000\r\neditor_play = off\r\n\
              community_skins = no\r\nseen_skins = off\r\ntile_builder = 0\r\ntile_play = off\r\n",
@@ -565,6 +634,22 @@ mod tests {
                 trigger_contacts: LeverMode::Check,
                 trigger_pairs: LeverMode::Off,
                 body_index: LeverMode::Check,
+                impulse_queue: LeverMode::Off,
+                trigger_walk: LeverMode::Check,
+                trigger_once: LeverMode::Off,
+                part_cull: LeverMode::Off,
+                buoyancy: LeverMode::Check,
+                tree_insert: LeverMode::Off,
+                sensor_keep: LeverMode::Check,
+                lift_aim: LeverMode::Off,
+                lift_place: LeverMode::Check,
+                ignored_touch: LeverMode::Off,
+                cell_search: LeverMode::Check,
+                thruster_ray: LeverMode::Off,
+                texture_mark: LeverMode::Check,
+                light_place: LeverMode::Off,
+                weld_aim: LeverMode::Check,
+                row_solve: LeverMode::Check,
                 body: LeverMode::Check,
                 split: LeverMode::Check,
                 physics_level: PhysicsLevel::Keep,
@@ -633,6 +718,106 @@ mod tests {
             LeverMode::Check
         );
         assert_eq!(Config::default().body_index, LeverMode::On);
+        assert_eq!(
+            parse("impulse_queue=check\nimpulse_queue=off")
+                .config
+                .impulse_queue,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().impulse_queue, LeverMode::On);
+        assert_eq!(
+            parse("trigger_walk=check\ntrigger_walk=off")
+                .config
+                .trigger_walk,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().trigger_walk, LeverMode::On);
+        assert_eq!(
+            parse("trigger_once=check\ntrigger_once=off")
+                .config
+                .trigger_once,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().trigger_once, LeverMode::On);
+        assert_eq!(
+            parse("part_cull=check\npart_cull=off").config.part_cull,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().part_cull, LeverMode::On);
+        assert_eq!(
+            parse("buoyancy=check\nbuoyancy=off").config.buoyancy,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().buoyancy, LeverMode::On);
+        assert_eq!(
+            parse("tree_insert=off\ntree_insert=check")
+                .config
+                .tree_insert,
+            LeverMode::Check
+        );
+        assert_eq!(Config::default().tree_insert, LeverMode::On);
+        assert_eq!(
+            parse("sensor_keep=check\nsensor_keep=off")
+                .config
+                .sensor_keep,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().sensor_keep, LeverMode::On);
+        assert_eq!(
+            parse("lift_aim=off\nlift_aim=check").config.lift_aim,
+            LeverMode::Check
+        );
+        assert_eq!(Config::default().lift_aim, LeverMode::On);
+        assert_eq!(
+            parse("lift_place=off\nlift_place=check").config.lift_place,
+            LeverMode::Check
+        );
+        assert_eq!(Config::default().lift_place, LeverMode::On);
+        assert_eq!(
+            parse("ignored_touch=check\nignored_touch=off")
+                .config
+                .ignored_touch,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().ignored_touch, LeverMode::On);
+        assert_eq!(
+            parse("cell_search=check\ncell_search=off")
+                .config
+                .cell_search,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().cell_search, LeverMode::On);
+        assert_eq!(
+            parse("thruster_ray=check\nthruster_ray=off")
+                .config
+                .thruster_ray,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().thruster_ray, LeverMode::On);
+        assert_eq!(
+            parse("texture_mark=check\ntexture_mark=off")
+                .config
+                .texture_mark,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().texture_mark, LeverMode::On);
+        assert_eq!(
+            parse("light_place=check\nlight_place=off")
+                .config
+                .light_place,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().light_place, LeverMode::On);
+        assert_eq!(
+            parse("weld_aim=off\nweld_aim=check").config.weld_aim,
+            LeverMode::Check
+        );
+        assert_eq!(Config::default().weld_aim, LeverMode::On);
+        assert_eq!(
+            parse("row_solve=check\nrow_solve=off").config.row_solve,
+            LeverMode::Off
+        );
+        assert_eq!(Config::default().row_solve, LeverMode::On);
         assert_eq!(
             parse("physics_level=auto\nphysics_level=keep")
                 .config
@@ -704,7 +889,7 @@ mod tests {
         let loaded = parse(
             "Enabled=0 ; testing\nLUA_JIT = off # for now\nMODE=Verify ; checking\nHOLD=Measure # a/b\n\
              Manifolds=Check # compare\nTree_Pairs=Off # game\nBODY=Off ; dense\nSPLIT=Off ; whole\n\
-             Physics_Level=KEEP # lag\nTRIGGER_CONTACTS=Check # water\nTrigger_Pairs=CHECK ; parts\nBody_Index=OFF ; scan\n\
+             Physics_Level=KEEP # lag\nTRIGGER_CONTACTS=Check # water\nTrigger_Pairs=CHECK ; parts\nBody_Index=OFF ; scan\nImpulse_Queue=Check # copy\nTRIGGER_WALK=Off ; walk\nTrigger_Once=CHECK ; twice\nPart_Cull=Check # view\nBUOYANCY=Off ; water\nTree_Insert=Check\nSensor_Keep=OFF ; sweep\nLift_Aim=Check\nLift_Place=OFF ; above\nIgnored_Touch=Check\nCell_Search=OFF ; squares\nThruster_Ray=Check\nTexture_Mark=OFF ; models\nLight_Place=Check\nWELD_AIM=Off # tool\nROW_SOLVE=Off ; rows\n\
              Auto_Update=OFF # offline\nUpdate_Source=HTTP ; reserve\nPerformance_Readout=Simple # corner\n\
              Backpack_None=0 ; vanilla\nGender_Toggle=off # vanilla\nBig_Maps=no ; 32\nEditor_Draw_Distance=6000 # far\nEditor_Play=0 ; none\nCommunity_Skins=0 ; plain\nSeen_Skins=no # none\nTILE_BUILDER=off ; vanilla\nTile_Play=0 # none",
         );
@@ -723,6 +908,22 @@ mod tests {
                 trigger_contacts: LeverMode::Check,
                 trigger_pairs: LeverMode::Check,
                 body_index: LeverMode::Off,
+                impulse_queue: LeverMode::Check,
+                trigger_walk: LeverMode::Off,
+                trigger_once: LeverMode::Check,
+                part_cull: LeverMode::Check,
+                buoyancy: LeverMode::Off,
+                tree_insert: LeverMode::Check,
+                sensor_keep: LeverMode::Off,
+                lift_aim: LeverMode::Check,
+                lift_place: LeverMode::Off,
+                ignored_touch: LeverMode::Check,
+                cell_search: LeverMode::Off,
+                thruster_ray: LeverMode::Check,
+                texture_mark: LeverMode::Off,
+                light_place: LeverMode::Check,
+                weld_aim: LeverMode::Off,
+                row_solve: LeverMode::Off,
                 body: LeverMode::Off,
                 split: LeverMode::Off,
                 physics_level: PhysicsLevel::Keep,

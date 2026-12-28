@@ -106,6 +106,7 @@ fn every_rva_hashed_from_the_root_is_four_bytes_inside_one_range_and_no_field() 
         read_base,
         [
             FUNCTIONS[function::CONTACT_PROCESSED].name,
+            FUNCTIONS[function::TRIGGER_LOOK].name,
             FUNCTIONS[function::PHYSICS_CAPTION_SELECTION].name,
             FUNCTIONS[function::ITEM_LOADER].name
         ]

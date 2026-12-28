@@ -8,12 +8,15 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use super::build::{
-    AlertSites, BackpackNoneSites, BigMapsSites, BodyIndexSites, ClientPageSites, EditorPlaySites,
-    FittedPageSites, FullModeSites, GenderToggleSites, HoldSites, KNOWN, LevelHoldSites,
-    ManifoldSites, MenuLineSites, ModsMenuSites, OnOffRowSites, PageRowSites, PieceIconSites,
-    PieceLayerSites, PieceNameSites, PiecePartSites, PieceRedressSites, PieceSites, PieceWireSites,
-    PopupSites, ReadoutRowSites, ReadoutSites, SenderSites, StreamedTerrainSites, TileEditorSites,
-    TreePairSites, TriggerContactSites, TriggerPairSites,
+    AlertSites, BackpackNoneSites, BigMapsSites, BodyIndexSites, BuoyancySites, CellSearchSites,
+    ClientPageSites, EditorPlaySites, FittedPageSites, FullModeSites, GenderToggleSites, HoldSites,
+    IgnoredTouchSites, ImpulseQueueSites, KNOWN, LevelHoldSites, LiftAimSites, LiftPlaceSites,
+    LightPlaceSites, ManifoldSites, MenuLineSites, ModsMenuSites, OnOffRowSites, PageRowSites,
+    PartCullSites, PieceIconSites, PieceLayerSites, PieceNameSites, PiecePartSites,
+    PieceRedressSites, PieceSites, PieceWireSites, PopupSites, ReadoutRowSites, ReadoutSites,
+    RowSolveSites, SenderSites, SensorKeepSites, StreamedTerrainSites, TextureMarkSites,
+    ThrusterRaySites, TileEditorSites, TreeInsertSites, TreePairSites, TriggerContactSites,
+    TriggerOnceSites, TriggerPairSites, TriggerWalkSites, WeldAimSites,
 };
 use super::discover::{self, Discovery, Missing, SolverPlaces};
 use super::image::Image;
@@ -87,6 +90,70 @@ impl StoredExe {
 
     pub fn trigger_pairs(&self) -> &TriggerPairSites {
         self.found(&self.discovery.trigger_pairs)
+    }
+
+    pub fn impulse_queue(&self) -> &ImpulseQueueSites {
+        self.found(&self.discovery.impulse_queue)
+    }
+
+    pub fn trigger_once(&self) -> &TriggerOnceSites {
+        self.found(&self.discovery.trigger_once)
+    }
+
+    pub fn trigger_walk(&self) -> &TriggerWalkSites {
+        self.found(&self.discovery.trigger_walk)
+    }
+
+    pub fn row_solve(&self) -> &RowSolveSites {
+        self.found(&self.discovery.row_solve)
+    }
+
+    pub fn tree_insert(&self) -> &TreeInsertSites {
+        self.found(&self.discovery.tree_insert)
+    }
+
+    pub fn sensor_keep(&self) -> &SensorKeepSites {
+        self.found(&self.discovery.sensor_keep)
+    }
+
+    pub fn lift_aim(&self) -> &LiftAimSites {
+        self.found(&self.discovery.lift_aim)
+    }
+
+    pub fn lift_place(&self) -> &LiftPlaceSites {
+        self.found(&self.discovery.lift_place)
+    }
+
+    pub fn ignored_touch(&self) -> &IgnoredTouchSites {
+        self.found(&self.discovery.ignored_touch)
+    }
+
+    pub fn cell_search(&self) -> &CellSearchSites {
+        self.found(&self.discovery.cell_search)
+    }
+
+    pub fn thruster_ray(&self) -> &ThrusterRaySites {
+        self.found(&self.discovery.thruster_ray)
+    }
+
+    pub fn texture_mark(&self) -> &TextureMarkSites {
+        self.found(&self.discovery.texture_mark)
+    }
+
+    pub fn light_place(&self) -> &LightPlaceSites {
+        self.found(&self.discovery.light_place)
+    }
+
+    pub fn weld_aim(&self) -> &WeldAimSites {
+        self.found(&self.discovery.weld_aim)
+    }
+
+    pub fn buoyancy(&self) -> &BuoyancySites {
+        self.found(&self.discovery.buoyancy)
+    }
+
+    pub fn part_cull(&self) -> &PartCullSites {
+        self.found(&self.discovery.part_cull)
     }
 
     pub fn body_index(&self) -> &BodyIndexSites {
