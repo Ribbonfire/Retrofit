@@ -22,6 +22,7 @@ use crate::game::bullet::islands::{
     ADD_MANIFOLDS_SLOT, MANIFOLD_BY_INDEX_SLOT, MANIFOLD_POINTER_SLOT, NEEDS_RESPONSE_SLOT,
     NUM_MANIFOLDS_SLOT,
 };
+use crate::game::bullet::row_solver::{ITERATION_SLOT, ITERATIONS_SLOT};
 
 /// The build the table is generated from: its known places, and the exe of that build in `RETROFIT_GAME_EXES`.
 pub const REFERENCE: &str = "1.1.0.915";
@@ -568,7 +569,7 @@ pub static FUNCTIONS: [SpecFunction; 289] = [
         name: "what visits the things a question whether something touches meets",
         ident: "CONTACT_VISIT",
         hop: Hop::ByHash {
-            seed: "contact visit",
+            seed: "contact pair call",
         },
     },
     SpecFunction {
@@ -963,8 +964,8 @@ pub static FUNCTIONS: [SpecFunction; 289] = [
         ident: "ROW_ITERATION",
         hop: Hop::HeldSlot {
             function: "ROW_ITERATIONS",
-            held_at: 13,
-            slot: 11,
+            held_at: ITERATIONS_SLOT as u32,
+            slot: ITERATION_SLOT as u32,
         },
     },
     SpecFunction {
@@ -972,7 +973,7 @@ pub static FUNCTIONS: [SpecFunction; 289] = [
         ident: "ROW_SETUP",
         hop: Hop::HeldSlot {
             function: "ROW_ITERATIONS",
-            held_at: 13,
+            held_at: ITERATIONS_SLOT as u32,
             slot: 12,
         },
     },

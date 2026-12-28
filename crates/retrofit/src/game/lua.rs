@@ -2,6 +2,7 @@
 //! Signatures follow LuaJIT's `lua.h` and `lauxlib.h`; x64 Windows has a single C calling convention.
 
 use std::ffi::{CStr, c_char, c_int, c_void};
+use std::mem::offset_of;
 
 use windows_sys::Win32::Foundation::HMODULE;
 use windows_sys::core::PCWSTR;
@@ -67,6 +68,12 @@ pub struct LuaDebug {
     short_source: [c_char; 60],
     call: c_int,
 }
+
+const _: () = {
+    assert!(offset_of!(LuaDebug, source) == 0x20);
+    assert!(offset_of!(LuaDebug, current_line) == 0x28);
+    assert!(size_of::<LuaDebug>() == 0x78);
+};
 
 impl LuaDebug {
     pub fn new() -> Self {

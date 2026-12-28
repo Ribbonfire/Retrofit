@@ -343,8 +343,11 @@ fn a_list_without_room_takes_what_fits() {
     let mut scene = scene_in_sight(9);
     scene.room = 6;
     let counters = PartCullCounters::new();
-    let list = scene.run::<NarrowGroup>(LeverMode::On, &counters);
-    assert_eq!(list, [0, 1, 2, 3, 4, 5]);
+    for mode in [LeverMode::Off, LeverMode::On, LeverMode::Check] {
+        let list = scene.run::<NarrowGroup>(mode, &counters);
+        assert_eq!(list, [0, 1, 2, 3, 4, 5]);
+    }
+    assert_eq!((counters.equal.get(), counters.differed.get()), (1, 0));
 }
 
 #[test]

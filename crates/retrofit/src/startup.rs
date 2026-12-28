@@ -259,10 +259,15 @@ fn install(started: &Started, began: Instant) -> bool {
 // The log line for `-noretrofitspeedup`: what it leaves out and what still runs. Another DLL mod's changes to the
 // same code are not Retrofit's to suppress; with Retrofit's own out of the way, they may go in.
 fn no_speed_ups_line() -> String {
+    let settings = Part::Optimization.settings().iter().copied();
+    // The launch option leaves the physics level alone.
+    let out: Vec<&str> = settings
+        .filter(|&setting| setting != "physics_level")
+        .collect();
     format!(
-        "speed-ups: off, the {} launch option: Retrofit's solver and its split, manifolds, tree pairs, trigger contacts \
-         and pairs, body index, impulse queue, trigger walk, trigger once, part cull, buoyancy, tree insert, sensor keep, lift aim, lift place, ignored touch, cell search, thruster ray, texture mark, light place, weld aim, row solve, motor hold and LuaJIT stay out; the rest of Retrofit runs",
-        config::NO_SPEED_UP_OPTION
+        "speed-ups: off, the {} launch option: {} stay out; the rest of Retrofit runs",
+        config::NO_SPEED_UP_OPTION,
+        out.join(", ")
     )
 }
 
@@ -312,6 +317,9 @@ mod tests {
             "{}",
             no_speed_ups_line()
         );
+        let line = no_speed_ups_line();
+        assert!(line.contains(": mode, body, split, manifolds, "), "{line}");
+        assert!(line.ends_with(", hold, lua_jit stay out; the rest of Retrofit runs"));
     }
 
     #[test]

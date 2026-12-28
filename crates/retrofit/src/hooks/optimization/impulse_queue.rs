@@ -26,6 +26,7 @@ use std::sync::OnceLock;
 use crate::config::LeverMode;
 use crate::game::build::ImpulseQueueSites;
 use crate::game::image::Image;
+use crate::game::impulse::{HELD, Impulse, QUEUED, SENT};
 use crate::hooks::InstallError;
 use crate::module::Pinned;
 use crate::patch::call;
@@ -36,31 +37,8 @@ mod check;
 #[cfg(test)]
 mod tests;
 
-/// The three queues in the world's physics, as the turn reads them.
-const SENT: usize = 0x200;
-const HELD: usize = 0x278;
-const QUEUED: usize = 0x2f0;
-
-/// Four floats as their bits: the lever compares and never computes with them.
-#[repr(C, align(16))]
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct Vector([u32; 4]);
-
-/// One impulse, a deque block of its own. The game copies the fields and leaves the padding.
-#[repr(C, align(16))]
-#[derive(Clone, Copy)]
-pub(super) struct Impulse {
-    pub body: i32,
-    pub vectors: [Vector; 6],
-    pub flag: u8,
-}
-
-const _: () = assert!(size_of::<Impulse>() == 0x80);
-const _: () = assert!(mem::offset_of!(Impulse, vectors) == 0x10);
-const _: () = assert!(mem::offset_of!(Impulse, flag) == 0x70);
-
-/// An MSVC deque of impulses: a ring of `slots` block pointers, `len` of them in use from `first` on. A slot out of use
-/// holds null or a block kept for later.
+/// An MSVC deque of impulses: a ring of `slots` block pointers, with `len` of them in use from `first` on. An unused
+/// slot is null or keeps a block for later.
 #[repr(C)]
 pub(super) struct Queue {
     proxy: usize,
@@ -147,8 +125,8 @@ pub(super) unsafe fn hand_over(sent: &mut Queue, held: &mut Queue, queued: &mut 
     Handover::Handed(handed)
 }
 
-/// The game's turn: the world's physics.
-type TurnFn = unsafe extern "C" fn(usize);
+/// The game's turn. Its argument is the world's physics.
+type TurnFn = unsafe extern "C-unwind" fn(usize);
 
 struct Hook {
     turn: TurnFn,
@@ -191,9 +169,9 @@ pub unsafe fn install(
 }
 
 // # Safety
-// Called where the world's update calls the turn, with the turn's argument.
-unsafe extern "C" fn turn_detour(physics: usize) {
-    // The call reaches here only once HOOK is set; without the turn no impulse would ever be applied.
+// Called from the world update's call of the turn, with the turn's argument.
+unsafe extern "C-unwind" fn turn_detour(physics: usize) {
+    // HOOK is set before the call is retargeted. Without the turn no impulse would ever be applied.
     let hook = HOOK.get().unwrap_or_else(|| std::process::abort());
     // SAFETY: the game's own argument.
     unsafe {

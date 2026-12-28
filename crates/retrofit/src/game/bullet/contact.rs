@@ -10,7 +10,7 @@ use std::ffi::c_void;
 use std::mem::offset_of;
 
 use super::islands::{self, CollisionObject, NO_CONTACT_RESPONSE};
-use crate::game::buoyancy::Matrix;
+use super::shape::Matrix;
 
 /// `btManifoldPoint`'s size: the stride of a manifold's point array.
 pub const POINT_SIZE: usize = 0xd0;

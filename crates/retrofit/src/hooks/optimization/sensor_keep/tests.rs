@@ -2,7 +2,6 @@ use std::cell::Cell;
 use std::ptr;
 
 use super::*;
-use crate::game::bullet::compound::CollisionShape;
 
 /// The fields of a compound shape that the lever reads: type and revision.
 #[repr(C, align(16))]
@@ -42,7 +41,7 @@ unsafe extern "C-unwind" fn model(
 ) {
     // SAFETY: the test's own world and callback. Only the sensor's callback accepts a proxy.
     unsafe {
-        let world = &*world.cast::<World>();
+        let world = &*(*world.cast::<Cell<*const World>>()).get();
         for proxy in &world.proxies {
             if !((*(*callback).vtable).needs_collision)(callback, proxy) {
                 continue;
@@ -77,6 +76,10 @@ struct Scene {
     objects: Vec<SweptObject>,
     shapes: Vec<Shape>,
     from: Matrix,
+    to: Matrix,
+    /// Two addresses that lead to the same world, and which one the look is given.
+    doors: [Cell<*const World>; 2],
+    door: usize,
     counters: SensorKeepCounters,
     own_object: usize,
     own_shape: i32,
@@ -118,6 +121,9 @@ impl Scene {
             objects,
             shapes,
             from: PLACE,
+            to: PLACE,
+            doors: Default::default(),
+            door: 0,
             counters: SensorKeepCounters::new(),
             own_object: 0,
             own_shape: 3,
@@ -127,6 +133,15 @@ impl Scene {
 
     /// Runs one look and returns the hit fraction, the part hit, and whether the game collided anything.
     fn look(&self, mode: LeverMode) -> (f32, i32, bool) {
+        let (answer, collided) = self.answer(mode);
+        (answer.fraction, answer.hit_shape, collided)
+    }
+
+    /// Runs one look and returns everything it left in the callback, and whether the game collided anything.
+    fn answer(&self, mode: LeverMode) -> (Answer, bool) {
+        for door in &self.doors {
+            door.set(&raw const self.world);
+        }
         let mut callback = SensorCallback::new(&GAME_VTABLE, self.own_shape);
         callback.own_object = &raw const self.objects[self.own_object];
         let before = self.world.collided.get();
@@ -134,19 +149,15 @@ impl Scene {
             game: model,
             body_vtables: [BODY, STILL],
             shapes_given: self.shapes_given,
-            world: (&raw const self.world).cast(),
+            world: (&raw const self.doors[self.door]).cast(),
             shape: ptr::null(),
             from: &self.from,
-            to: &PLACE,
+            to: &self.to,
             penetration: 0.0,
         };
         // SAFETY: the test's own world, sweep and callback.
         unsafe { look(&sweep, mode, &self.counters, &mut callback) };
-        (
-            callback.base.fraction,
-            callback.hit_shape,
-            self.world.collided.get() != before,
-        )
+        (Answer::of(&callback), self.world.collided.get() != before)
     }
 }
 
@@ -159,6 +170,32 @@ fn a_look_with_nothing_changed_has_the_last_answer_without_the_sweep() {
     }
     assert_eq!(scene.counters.looks.get(), 4);
     assert_eq!(scene.counters.kept.get(), 3);
+}
+
+#[test]
+fn a_kept_look_leaves_all_in_the_callback_that_the_sweep_left() {
+    let scene = Scene::new();
+    for swept in [true, false] {
+        let (answer, collided) = scene.answer(LeverMode::On);
+        assert_eq!(collided, swept);
+        assert_eq!(answer.fraction, 0.5);
+        assert_eq!(answer.normal, [0.0, 0.0, 1.0, 0.0]);
+        assert_eq!(answer.point, [0.5; 4]);
+        assert_eq!(answer.hit, &raw const scene.objects[0]);
+        assert_eq!(answer.hit_shape, 77);
+    }
+}
+
+#[test]
+fn a_shape_is_given_first_and_counted_then() {
+    thread_local!(static AT_GAME: Cell<Option<u64>> = const { Cell::new(None) });
+    unsafe extern "C-unwind" fn set_shape(_: *mut SweptObject, _: *const CollisionShape) {
+        AT_GAME.set(Some(SHAPES_GIVEN.load(Ordering::Acquire)));
+    }
+    // SAFETY: the test's function reads neither argument.
+    unsafe { give_shape(set_shape, ptr::null_mut(), ptr::null()) };
+    let at_game = AT_GAME.get().expect("the game's function runs");
+    assert!(SHAPES_GIVEN.load(Ordering::Acquire) > at_game);
 }
 
 #[test]
@@ -182,7 +219,7 @@ fn a_look_that_met_nothing_is_kept_too() {
 #[test]
 fn any_change_near_the_sensor_has_the_game_sweep_again() {
     let mut scene = Scene::new();
-    let changes: [fn(&mut Scene); 10] = [
+    let changes: [fn(&mut Scene); 12] = [
         |scene| scene.objects[1].transform[3][0] = 4.000_000_5,
         |scene| scene.objects[0].transform[0][1] = -0.0,
         |scene| scene.shapes_given += 1,
@@ -192,6 +229,8 @@ fn any_change_near_the_sensor_has_the_game_sweep_again() {
         |scene| scene.world.proxies.swap(0, 1),
         |scene| scene.objects[1].shape = scene.objects[0].shape,
         |scene| scene.from[3][2] = 6.5,
+        |scene| scene.to[3][0] = 9.0,
+        |scene| scene.door = 1,
         |scene| {
             scene.world.proxies.pop();
         },

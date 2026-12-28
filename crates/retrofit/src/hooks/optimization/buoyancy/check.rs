@@ -1,7 +1,8 @@
 //! Check mode: compares what our loop would do for the parts of a body with what the game's loop then does.
 
 use super::Act;
-use crate::game::buoyancy::{Impulse, Part};
+use crate::game::buoyancy::Part;
+use crate::game::impulse::Impulse;
 
 pub struct Checked {
     /// What our loop would do for the current body, in order. `None` for a body left to the game.
@@ -50,7 +51,8 @@ impl Checked {
     }
 
     pub fn flagged(&mut self, part: *const Part, flags: u8) {
-        self.flagged = Some((part, flags));
+        let before = self.flagged.replace((part, flags));
+        self.no_push_for(before);
     }
 
     pub fn queued(&mut self, queue: usize, impulse: &Impulse) {
@@ -59,7 +61,7 @@ impl Checked {
         let same = acts.get(self.next).is_some_and(|expected| {
             queue == self.queue
                 && expected.flagged == flagged
-                && bits(&expected.impulse) == bits(impulse)
+                && expected.impulse.bits() == impulse.bits()
         });
         self.next += 1;
         self.count(same);
@@ -67,8 +69,17 @@ impl Checked {
 
     /// Pushes of ours that the game never made count as differences too.
     pub fn body_ends(&mut self) {
+        let flagged = self.flagged.take();
+        self.no_push_for(flagged);
         if let Some(acts) = self.acts.take() {
             self.differed += acts.len().saturating_sub(self.next) as u64;
+        }
+    }
+
+    // Our loop changes a part's flags only when it pushes the part.
+    fn no_push_for(&mut self, flagged: Option<(*const Part, u8)>) {
+        if self.acts.is_some() && flagged.is_some() {
+            self.differed += 1;
         }
     }
 
@@ -86,14 +97,4 @@ impl Checked {
             &mut self.differed
         }) += 1;
     }
-}
-
-fn bits(impulse: &Impulse) -> (i32, [[u32; 4]; 6], u8) {
-    let [x, y, z, at] = impulse.place;
-    let vectors = [impulse.force.0, impulse.arm.0, x, y, z, at];
-    (
-        impulse.body,
-        vectors.map(|vector| vector.map(f32::to_bits)),
-        impulse.flag,
-    )
 }

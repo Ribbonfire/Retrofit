@@ -11,7 +11,9 @@ counters! {
         pub again: Counter,
         /// Parts of the bodies searched in the other tests.
         pub shapes: Counter,
-        /// Check mode: answers that are the game's, and those that are not.
+        /// Tests left to the game because its box functions did not behave as the lever expects.
+        pub unproven: Counter,
+        /// Check mode: answers that agreed with the game's, and those that did not.
         pub equal: Counter,
         pub differed: Counter,
     }
@@ -28,6 +30,12 @@ impl LiftPlaceSnapshot {
             self.again,
             self.shapes
         );
+        if self.unproven > 0 {
+            text.push_str(&format!(
+                ", {} left to the game: its box functions did not match Retrofit's",
+                self.unproven
+            ));
+        }
         if mode == LeverMode::Check {
             text.push_str(&format!(
                 "; against the game: {} equal, {} differ",
@@ -55,6 +63,16 @@ mod tests {
         assert_eq!(
             counters.snapshot().part(LeverMode::Check),
             "lift place check, asked 10 times, 9 by the last part, 900 parts gone through; against the game: 8 equal, 1 differ"
+        );
+    }
+
+    #[test]
+    fn the_part_says_when_the_lever_does_nothing() {
+        let counters = LiftPlaceCounters::new();
+        counters.unproven.add(3);
+        assert_eq!(
+            counters.snapshot().part(LeverMode::On),
+            "lift place on, asked 0 times, 0 by the last part, 0 parts gone through, 3 left to the game: its box functions did not match Retrofit's"
         );
     }
 }

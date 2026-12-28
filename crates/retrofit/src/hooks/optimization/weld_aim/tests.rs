@@ -35,7 +35,7 @@ fn zeroed<T>() -> T {
 struct Scene {
     _body: Box<Body>,
     shapes: Vec<Shape>,
-    _parts: Vec<Part>,
+    parts: Vec<Part>,
     list: Vec<Shared<Shape>>,
 }
 
@@ -70,7 +70,7 @@ impl Scene {
         Self {
             _body: body,
             shapes,
-            _parts: parts,
+            parts,
             list,
         }
     }
@@ -194,6 +194,21 @@ fn a_part_that_is_not_the_first_of_its_body_is_the_game_s_to_answer() {
     };
     assert_eq!(answer, 1 << 4 | NOT_WELDABLE);
     assert_eq!(counters.others.get(), 1);
+}
+
+#[test]
+fn a_body_the_lever_went_off_in_is_not_gone_on_with_when_it_is_on_again() {
+    let (mut walk, counters) = (Walk::new(), WeldAimCounters::new());
+    let mut scene = Scene::new(&[WOOD, WOOD]);
+    let mut asked = |number: usize, mode, scene: &Scene| {
+        let mut room = 0;
+        // SAFETY: the scene's shapes are live.
+        unsafe { *walk.answer(flags, mode, &counters, scene.list[number].object, &mut room) }
+    };
+    assert_eq!(asked(0, LeverMode::On, &scene), 0);
+    assert_eq!(asked(0, LeverMode::Off, &scene), 1 << 4);
+    scene.parts[1].kind = FIXED;
+    assert_eq!(asked(1, LeverMode::On, &scene), 1 << 4 | NOT_WELDABLE);
 }
 
 #[test]

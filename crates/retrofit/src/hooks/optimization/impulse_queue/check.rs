@@ -3,7 +3,8 @@
 
 use std::slice;
 
-use super::{Handover, Impulse, Queue, hand_over};
+use super::{Handover, Queue, hand_over};
+use crate::game::impulse::Impulse;
 use crate::stats::ImpulseQueueCounters;
 
 /// What `held` would contain after a hand-over.
@@ -81,9 +82,9 @@ pub fn compare(expected: &Expected, held: &Queue, counters: &ImpulseQueueCounter
     // SAFETY: the game's own deque after its turn.
     let same = held.is_sound()
         && held.len == expected.len()
-        && unsafe { impulses(held) }.zip(expected).all(|(game, ours)| {
-            (game.body, game.vectors, game.flag) == (ours.body, ours.vectors, ours.flag)
-        });
+        && unsafe { impulses(held) }
+            .zip(expected)
+            .all(|(game, ours)| game.bits() == ours.bits());
     if same {
         counters.equal.bump();
     } else {

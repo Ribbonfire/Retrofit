@@ -26,158 +26,79 @@ use super::trigger_walk::{TRIGGER_WALK, TriggerWalkSnapshot};
 use super::weld_aim::{WELD_AIM, WeldAimSnapshot};
 use crate::config::LeverMode;
 
-/// The installed levers, each with its mode.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Levers {
-    pub manifolds: Option<LeverMode>,
-    pub tree_pairs: Option<LeverMode>,
-    pub trigger_contacts: Option<LeverMode>,
-    pub trigger_pairs: Option<LeverMode>,
-    pub body_index: Option<LeverMode>,
-    pub impulse_queue: Option<LeverMode>,
-    pub trigger_walk: Option<LeverMode>,
-    pub trigger_once: Option<LeverMode>,
-    pub part_cull: Option<LeverMode>,
-    pub buoyancy: Option<LeverMode>,
-    pub tree_insert: Option<LeverMode>,
-    pub sensor_keep: Option<LeverMode>,
-    pub lift_aim: Option<LeverMode>,
-    pub lift_place: Option<LeverMode>,
-    pub ignored_touch: Option<LeverMode>,
-    pub cell_search: Option<LeverMode>,
-    pub thruster_ray: Option<LeverMode>,
-    pub texture_mark: Option<LeverMode>,
-    pub light_place: Option<LeverMode>,
-    pub weld_aim: Option<LeverMode>,
-    pub row_solve: Option<LeverMode>,
-    pub split: Option<LeverMode>,
-    pub body: Option<LeverMode>,
+/// Declares the levers with their counters, in the order of the line. A lever listed here gets its field, its snapshot
+/// and its part of the line.
+macro_rules! stack {
+    ($($lever:ident: $COUNTERS:ident => $Snapshot:ident,)+) => {
+        /// The installed levers, each with its mode.
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub struct Levers {
+            $(pub $lever: Option<LeverMode>,)+
+        }
+
+        impl Levers {
+            pub fn any(&self) -> bool {
+                [$(self.$lever),+].iter().any(Option::is_some)
+            }
+        }
+
+        /// Every lever's counters at one moment.
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub struct StackSnapshot {
+            $($lever: $Snapshot,)+
+        }
+
+        pub fn stack_snapshot() -> StackSnapshot {
+            StackSnapshot {
+                $($lever: $COUNTERS.snapshot(),)+
+            }
+        }
+
+        impl StackSnapshot {
+            pub fn line(&self, levers: Levers) -> String {
+                let parts: Vec<String> = [$(levers.$lever.map(|mode| self.$lever.part(mode))),+]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                format!("stack: {}", parts.join("; "))
+            }
+        }
+
+        #[cfg(test)]
+        impl Levers {
+            const NAMES: &[&str] = &[$(stringify!($lever)),+];
+
+            fn all(mode: LeverMode) -> Self {
+                Self { $($lever: Some(mode),)+ }
+            }
+        }
+    };
 }
 
-impl Levers {
-    pub fn any(&self) -> bool {
-        self.manifolds.is_some()
-            || self.tree_pairs.is_some()
-            || self.trigger_contacts.is_some()
-            || self.trigger_pairs.is_some()
-            || self.body_index.is_some()
-            || self.impulse_queue.is_some()
-            || self.trigger_walk.is_some()
-            || self.trigger_once.is_some()
-            || self.part_cull.is_some()
-            || self.buoyancy.is_some()
-            || self.tree_insert.is_some()
-            || self.sensor_keep.is_some()
-            || self.lift_aim.is_some()
-            || self.lift_place.is_some()
-            || self.ignored_touch.is_some()
-            || self.cell_search.is_some()
-            || self.thruster_ray.is_some()
-            || self.texture_mark.is_some()
-            || self.light_place.is_some()
-            || self.weld_aim.is_some()
-            || self.row_solve.is_some()
-            || self.split.is_some()
-            || self.body.is_some()
-    }
-}
-
-/// Every lever's counters at one moment.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct StackSnapshot {
-    manifolds: ManifoldSnapshot,
-    tree_pairs: TreePairSnapshot,
-    trigger_contacts: TriggerContactSnapshot,
-    trigger_pairs: TriggerPairSnapshot,
-    body_index: BodyIndexSnapshot,
-    impulse_queue: ImpulseQueueSnapshot,
-    trigger_walk: TriggerWalkSnapshot,
-    trigger_once: TriggerOnceSnapshot,
-    part_cull: PartCullSnapshot,
-    buoyancy: BuoyancySnapshot,
-    tree_insert: TreeInsertSnapshot,
-    sensor_keep: SensorKeepSnapshot,
-    lift_aim: LiftAimSnapshot,
-    lift_place: LiftPlaceSnapshot,
-    ignored_touch: IgnoredTouchSnapshot,
-    cell_search: CellSearchSnapshot,
-    thruster_ray: ThrusterRaySnapshot,
-    texture_mark: TextureMarkSnapshot,
-    light_place: LightPlaceSnapshot,
-    weld_aim: WeldAimSnapshot,
-    row_solve: RowSolveSnapshot,
-    split: SplitSnapshot,
-    body: BodySnapshot,
-}
-
-pub fn stack_snapshot() -> StackSnapshot {
-    StackSnapshot {
-        manifolds: MANIFOLDS.snapshot(),
-        tree_pairs: TREE_PAIRS.snapshot(),
-        trigger_contacts: TRIGGER_CONTACTS.snapshot(),
-        trigger_pairs: TRIGGER_PAIRS.snapshot(),
-        body_index: BODY_INDEX.snapshot(),
-        impulse_queue: IMPULSE_QUEUE.snapshot(),
-        trigger_walk: TRIGGER_WALK.snapshot(),
-        trigger_once: TRIGGER_ONCE.snapshot(),
-        part_cull: PART_CULL.snapshot(),
-        buoyancy: BUOYANCY.snapshot(),
-        tree_insert: TREE_INSERT.snapshot(),
-        sensor_keep: SENSOR_KEEP.snapshot(),
-        lift_aim: LIFT_AIM.snapshot(),
-        lift_place: LIFT_PLACE.snapshot(),
-        ignored_touch: IGNORED_TOUCH.snapshot(),
-        cell_search: CELL_SEARCH.snapshot(),
-        thruster_ray: THRUSTER_RAY.snapshot(),
-        texture_mark: TEXTURE_MARK.snapshot(),
-        light_place: LIGHT_PLACE.snapshot(),
-        weld_aim: WELD_AIM.snapshot(),
-        row_solve: ROW_SOLVE.snapshot(),
-        split: SPLIT.snapshot(),
-        body: BODY.snapshot(),
-    }
-}
-
-impl StackSnapshot {
-    pub fn line(&self, levers: Levers) -> String {
-        let parts: Vec<String> = [
-            levers.manifolds.map(|mode| self.manifolds.part(mode)),
-            levers.tree_pairs.map(|mode| self.tree_pairs.part(mode)),
-            levers
-                .trigger_contacts
-                .map(|mode| self.trigger_contacts.part(mode)),
-            levers
-                .trigger_pairs
-                .map(|mode| self.trigger_pairs.part(mode)),
-            levers.body_index.map(|mode| self.body_index.part(mode)),
-            levers
-                .impulse_queue
-                .map(|mode| self.impulse_queue.part(mode)),
-            levers.trigger_walk.map(|mode| self.trigger_walk.part(mode)),
-            levers.trigger_once.map(|mode| self.trigger_once.part(mode)),
-            levers.part_cull.map(|mode| self.part_cull.part(mode)),
-            levers.buoyancy.map(|mode| self.buoyancy.part(mode)),
-            levers.tree_insert.map(|mode| self.tree_insert.part(mode)),
-            levers.sensor_keep.map(|mode| self.sensor_keep.part(mode)),
-            levers.lift_aim.map(|mode| self.lift_aim.part(mode)),
-            levers.lift_place.map(|mode| self.lift_place.part(mode)),
-            levers
-                .ignored_touch
-                .map(|mode| self.ignored_touch.part(mode)),
-            levers.cell_search.map(|mode| self.cell_search.part(mode)),
-            levers.thruster_ray.map(|mode| self.thruster_ray.part(mode)),
-            levers.texture_mark.map(|mode| self.texture_mark.part(mode)),
-            levers.light_place.map(|mode| self.light_place.part(mode)),
-            levers.weld_aim.map(|mode| self.weld_aim.part(mode)),
-            levers.row_solve.map(|mode| self.row_solve.part(mode)),
-            levers.split.map(|mode| self.split.part(mode)),
-            levers.body.map(|mode| self.body.part(mode)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        format!("stack: {}", parts.join("; "))
-    }
+stack! {
+    manifolds: MANIFOLDS => ManifoldSnapshot,
+    tree_pairs: TREE_PAIRS => TreePairSnapshot,
+    trigger_contacts: TRIGGER_CONTACTS => TriggerContactSnapshot,
+    trigger_pairs: TRIGGER_PAIRS => TriggerPairSnapshot,
+    body_index: BODY_INDEX => BodyIndexSnapshot,
+    impulse_queue: IMPULSE_QUEUE => ImpulseQueueSnapshot,
+    trigger_walk: TRIGGER_WALK => TriggerWalkSnapshot,
+    trigger_once: TRIGGER_ONCE => TriggerOnceSnapshot,
+    part_cull: PART_CULL => PartCullSnapshot,
+    buoyancy: BUOYANCY => BuoyancySnapshot,
+    tree_insert: TREE_INSERT => TreeInsertSnapshot,
+    sensor_keep: SENSOR_KEEP => SensorKeepSnapshot,
+    lift_aim: LIFT_AIM => LiftAimSnapshot,
+    lift_place: LIFT_PLACE => LiftPlaceSnapshot,
+    ignored_touch: IGNORED_TOUCH => IgnoredTouchSnapshot,
+    cell_search: CELL_SEARCH => CellSearchSnapshot,
+    thruster_ray: THRUSTER_RAY => ThrusterRaySnapshot,
+    texture_mark: TEXTURE_MARK => TextureMarkSnapshot,
+    light_place: LIGHT_PLACE => LightPlaceSnapshot,
+    weld_aim: WELD_AIM => WeldAimSnapshot,
+    row_solve: ROW_SOLVE => RowSolveSnapshot,
+    split: SPLIT => SplitSnapshot,
+    body: BODY => BodySnapshot,
 }
 
 #[cfg(test)]
@@ -190,6 +111,7 @@ mod tests {
     use super::super::trigger_contacts::TriggerContactCounters;
     use super::super::trigger_pairs::TriggerPairCounters;
     use super::*;
+    use crate::features::Part;
 
     fn snapshot(counters: &SplitCounters) -> StackSnapshot {
         StackSnapshot {
@@ -237,6 +159,28 @@ mod tests {
             ),
             "{line}"
         );
+    }
+
+    #[test]
+    fn every_speed_up_with_a_mode_is_in_the_line() {
+        let mut named = Levers::NAMES.to_vec();
+        // These have log lines of their own.
+        named.extend(["mode", "hold", "lua_jit", "physics_level"]);
+        named.sort_unstable();
+        let mut settings = Part::Optimization.settings().to_vec();
+        settings.sort_unstable();
+        assert_eq!(named, settings);
+        for mode in [LeverMode::On, LeverMode::Check] {
+            let line = StackSnapshot::default().line(Levers::all(mode));
+            let mut from = 0;
+            for name in Levers::NAMES {
+                let part = format!("{} {}, ", name.replace('_', " "), mode.name());
+                let at = line[from..]
+                    .find(&part)
+                    .unwrap_or_else(|| panic!("{part}: {line}"));
+                from += at + part.len();
+            }
+        }
     }
 
     #[test]

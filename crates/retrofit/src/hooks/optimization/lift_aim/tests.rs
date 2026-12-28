@@ -1,4 +1,5 @@
 use std::ffi::c_void;
+use std::ptr;
 
 use super::*;
 use crate::game::creation::{Kind, Part};
@@ -130,6 +131,38 @@ fn check_mode_gives_the_whole_list_and_compares_the_answers() {
         kinds[..2]
     );
     assert_eq!((counters.equal.get(), counters.differed.get()), (2, 0));
+}
+
+/// Gives two parts of one kind different flags, which the game's function never does.
+unsafe extern "C-unwind" fn fickle(shape: *const Shape, room: *mut u8) -> *const u8 {
+    // SAFETY: a shape of these tests, whose body has a list, and room.
+    unsafe {
+        let list = (*(*(*shape).body.object).first).object;
+        *room = if ptr::eq(shape, list) {
+            0
+        } else {
+            NOT_LIFTABLE
+        };
+        room
+    }
+}
+
+#[test]
+fn check_mode_counts_an_answer_that_is_not_the_game_s() {
+    let counters = LiftAimCounters::new();
+    let mut scene = Scene::new(&[WOOD, WOOD]);
+    let (mut short, mut found) = (
+        Short::new(),
+        Shared {
+            object: &raw mut *scene.body,
+            count: ptr::null_mut(),
+        },
+    );
+    // SAFETY: the scene's body is live.
+    unsafe {
+        shorten(fickle, LeverMode::Check, &counters, &mut short, &mut found);
+    }
+    assert_eq!((counters.equal.get(), counters.differed.get()), (0, 1));
 }
 
 #[test]

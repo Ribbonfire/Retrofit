@@ -39,11 +39,13 @@ struct Build {
     signature: Codeview,
     /// The RVA of `smrtx::mirror::AssetLibrary::ActivateContents`, from SM RTX's own symbol table (`dxgi.symbols`).
     activate: u32,
-    /// Its first bytes, a plain MSVC prolog.
-    entry: [u8; 16],
     /// The RVAs of the two `call rel32`s to it, both in `SceneMirror::Update`.
     calls: [u32; 2],
 }
+
+/// The first bytes of `ActivateContents` in all three builds. Seven are enough to notice a jump another mod wrote over
+/// them. Eight would match functions of the game that start the same way, and no game code goes into this repository.
+const ENTRY: [u8; 7] = [0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x20];
 
 const BUILDS: [Build; 3] = [
     // Beta 3.75, commit f36890b: beta 3.5's code 0x20 bytes further on, both calls included.
@@ -57,10 +59,6 @@ const BUILDS: [Build; 3] = [
             age: 430,
         },
         activate: 0x0050_bc00,
-        entry: [
-            0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55,
-            0x41, 0x56,
-        ],
         calls: [0x0069_076e, 0x0069_6a52],
     },
     // Beta 3.5, commit 0c3c87d: ActivateContents has beta 3's size and entry, and both calls sit in the same lambdas of
@@ -75,10 +73,6 @@ const BUILDS: [Build; 3] = [
             age: 428,
         },
         activate: 0x0050_bbe0,
-        entry: [
-            0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55,
-            0x41, 0x56,
-        ],
         calls: [0x0069_074e, 0x0069_6a32],
     },
     // Beta 3, commit 9ecdcc5 (Workshop 3810075045).
@@ -92,10 +86,6 @@ const BUILDS: [Build; 3] = [
             age: 425,
         },
         activate: 0x0050_51b0,
-        entry: [
-            0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55,
-            0x41, 0x56,
-        ],
         calls: [0x0068_6dbe, 0x0068_d0a2],
     },
 ];
@@ -268,7 +258,7 @@ fn known_build(image: &Image) -> Result<&'static Build, InstallError> {
         .iter()
         .find(|build| Some(build.signature) == signature)
         .ok_or(InstallError::UnknownBuild(signature))?;
-    if image.read_at::<[u8; 16]>(build.activate) != Some(build.entry) {
+    if image.read_at(build.activate) != Some(ENTRY) {
         return Err(InstallError::Entry);
     }
     Ok(build)

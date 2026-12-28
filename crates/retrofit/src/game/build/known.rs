@@ -205,7 +205,7 @@ pub const KNOWN: [KnownBuild; 1] = [
         lift_aim: &[
             ("script body argument call", 0x00a7_1ab6),
             ("script body argument", 0x00a7_0bb0),
-            ("script shape liftable", 0x0063_cbf0),
+            ("script shape liftable", 0x0063_cbc0),
             ("shape flags", 0x006c_0220),
         ],
         lift_place: &[

@@ -16,13 +16,16 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use crate::game::bullet::AlignedArray;
 use crate::game::bullet::compound::{
-    BOX, Child, ChildPair, CollisionShape, CompoundAlgorithm, CompoundShape,
+    Child, ChildPair, CompoundAlgorithm, CompoundShape, ManifoldsFn,
 };
 use crate::game::bullet::contact::{self, ObjectWrapper};
 use crate::game::bullet::ghost::TriggerProxy;
+use crate::game::bullet::islands::PersistentManifold;
+use crate::game::bullet::shape::{Aligned, BOX, CollisionShape, Matrix};
 use crate::game::bullet::{convex, islands};
-use crate::game::buoyancy::{Aligned, FindWaterFn, Matrix};
+use crate::game::buoyancy::FindWaterFn;
 
 #[cfg(test)]
 pub(super) mod tests;
@@ -60,29 +63,33 @@ pub(super) struct Anchor {
     touching: usize,
 }
 
-/// The anchors, by their pairs' algorithms. An algorithm's address can come back as another pair's, so an anchor is
-/// only ever a hint: `Pair::holds` reads everything it stands for again.
-pub(super) struct Anchors(Mutex<Vec<(usize, Anchor)>>);
+/// A pair, named by its algorithm and its creation's shape. Both addresses can be reused by another pair.
+pub(super) type Name = (*const CompoundAlgorithm, *const CompoundShape);
+
+/// The anchors by pair name. Since a name can be reused, on mode treats an anchor as a hint, and `Pair::holds` checks
+/// again everything it stands for.
+pub(super) struct Anchors(Mutex<Vec<([usize; 2], Anchor)>>);
 
 impl Anchors {
     pub const fn new() -> Self {
         Self(Mutex::new(Vec::new()))
     }
 
-    pub fn of(&self, algorithm: *const CompoundAlgorithm) -> Option<Anchor> {
+    pub fn of(&self, (algorithm, shape): Name) -> Option<Anchor> {
         let anchors = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let found = anchors.iter().find(|(of, _)| *of == algorithm as usize);
+        let name = [algorithm as usize, shape as usize];
+        let found = anchors.iter().find(|(of, _)| *of == name);
         found.map(|&(_, anchor)| anchor)
     }
 
-    pub fn set(&self, algorithm: *const CompoundAlgorithm, anchor: Option<Anchor>) {
+    pub fn set(&self, (algorithm, shape): Name, anchor: Option<Anchor>) {
         let mut anchors = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        anchors.retain(|(of, _)| *of != algorithm as usize);
+        anchors.retain(|([of, _], _)| *of != algorithm as usize);
         if let Some(anchor) = anchor {
             if anchors.len() == MOST {
                 anchors.remove(0);
             }
-            anchors.push((algorithm as usize, anchor));
+            anchors.push(([algorithm as usize, shape as usize], anchor));
         }
     }
 }
@@ -113,7 +120,7 @@ impl Pool {
             }
             // The bounds of a box under the identity transform are the box itself.
             let (mut least, mut most) = (Aligned([0.0; 4]), Aligned([0.0; 4]));
-            ((*(*shape).table).bounds)(shape.cast(), &Aligned(IDENTITY), &mut least, &mut most);
+            ((*(*shape).table).bounds)(shape, &Aligned(IDENTITY), &mut least, &mut most);
             Some(Self {
                 place: *contact::place(water),
                 least: least.0,
@@ -205,12 +212,39 @@ impl<'a> Pair<'a> {
             .map(|(deep, _)| Anchor { deep, touching })
     }
 
-    /// Whether any part's point is closer than 0, which is what the look asks.
-    pub fn touches(&self) -> bool {
-        // SAFETY: as `of` was promised.
-        unsafe { self.pairs() }
-            .iter()
-            .any(|pair| self.part_touches(pair))
+    /// `holds` for check mode, without the test of the touching part. In on mode that part is never recomputed, so its
+    /// point stays. In check mode the game does recompute it, and only the other conditions tell how long the calls
+    /// would have been skipped.
+    pub fn would_hold(&self, anchor: Anchor) -> bool {
+        // SAFETY: as for `holds`.
+        let (same, children) = unsafe {
+            (
+                (*self.algorithm).revision == (*self.shape).revision,
+                self.children(),
+            )
+        };
+        same && children
+            .get(anchor.deep)
+            .is_some_and(|child| self.depth(child).is_some())
+    }
+
+    /// Whether any point of the pair's manifolds is below 0, which is the trigger scan's own test. Unlike `holds`, this
+    /// includes the points between two boxes and those of a nested compound.
+    ///
+    /// # Safety
+    /// `manifolds` is the getAllContactManifolds of the algorithm's class.
+    pub unsafe fn touches(&self, manifolds: ManifoldsFn) -> bool {
+        // SAFETY: the contract of `of`. The list and its buffer live here, and the game's function only appends to the
+        // list.
+        unsafe {
+            let parts = self.pairs().len();
+            let mut room: Vec<*mut PersistentManifold> = Vec::with_capacity(4 * parts + 64);
+            let mut list = AlignedArray::lent(&mut room);
+            manifolds(self.algorithm.cast_mut(), (&raw mut list).cast());
+            islands::elements(&raw const list)
+                .iter()
+                .any(|&manifold| islands::touches(manifold))
+        }
     }
 
     // The depth of a part's centre, if the part is a box at least `DEEP` under water.

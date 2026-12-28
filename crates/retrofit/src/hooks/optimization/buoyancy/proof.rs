@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 use super::push::{self, Stuff};
 use super::{Game, Part, Shape};
-use crate::game::buoyancy::Matrix;
+use crate::game::bullet::shape::Matrix;
 
 const CASES: u32 = 256;
 /// The directions a part's axis can point in.

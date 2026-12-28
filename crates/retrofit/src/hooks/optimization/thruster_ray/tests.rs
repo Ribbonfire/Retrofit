@@ -16,13 +16,10 @@ struct Scene {
 
 fn effect(flags: &[u8], state: u8) -> Effect {
     let ends = flags.as_ptr_range();
-    Effect {
-        _before: [0; _],
-        first: ends.start,
-        last: ends.end,
-        _between: [0; _],
-        state,
-    }
+    let mut effect = Effect::untold();
+    (effect.first, effect.last) = (ends.start, ends.end);
+    effect.state = state;
+    effect
 }
 
 unsafe extern "C-unwind" fn plays(effect: *const Effect) -> bool {
@@ -174,6 +171,7 @@ fn check_mode_sends_every_ray_and_counts_one_whose_effect_shows() {
         (None, [1, 0]),
         (Some(ENDED), [1, 0]),
         (Some(PLAYING), [0, 1]),
+        (Some(FADING), [0, 1]),
     ] {
         let mut strike = effect(&still, 0);
         assert_eq!(

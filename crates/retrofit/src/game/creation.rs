@@ -72,8 +72,11 @@ pub struct Shape {
 pub struct Part {
     _before: [u8; 0x10],
     pub kind: Kind,
-    _between: [u8; 0x20],
-    /// The sides of its box in blocks, before it is turned.
+    _between: [u8; 0x10],
+    /// The middle of the part, measured from its corner. Kept as bits for exact comparison.
+    pub middle: [u32; 3],
+    _then: u32,
+    /// The sides of its box in blocks, before rotation.
     pub sides: [i32; 3],
 }
 
@@ -101,6 +104,7 @@ mod tests {
         assert_eq!(offset_of!(Shape, part), 0x58);
         assert_eq!(offset_of!(Shape, body), 0x80);
         assert_eq!(offset_of!(Part, kind), 0x10);
+        assert_eq!(offset_of!(Part, middle), 0x30);
         assert_eq!(offset_of!(Part, sides), 0x40);
         assert_eq!(size_of::<Shared<Shape>>(), 16);
     }

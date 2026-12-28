@@ -4,15 +4,16 @@
 use std::arch::asm;
 use std::mem;
 
-/// A 4 by 4 matrix, a row for each axis and the last for the position.
-pub type Matrix = [[f32; 4]; 4];
+use super::bullet::sweep::SweptObject;
+use super::impulse::{QUEUED, SENT};
+
 pub type Rotation = [f32; 4];
 
 /// A water area of the game.
 #[repr(C)]
 pub struct Water {
     _before: [u8; 0x60],
-    pub ghost: *const Ghost,
+    pub ghost: *const SweptObject,
     _between: [u8; 0x2b9],
     /// Flags for what the area reports besides the bodies in it: their shapes, harvestables and characters. All 0 when
     /// it reports bodies alone.
@@ -29,35 +30,9 @@ pub type FindWaterFn = unsafe extern "C-unwind" fn(usize, u32, bool) -> *const W
 pub const DENSE: u8 = 3;
 pub const LEAST_DENSITY: i32 = 7;
 
-/// The physics object of a water: where it is and its shape.
-#[repr(C)]
-pub struct Ghost {
-    _before: [u8; 0x10],
-    pub transform: Matrix,
-    _between: [u8; 0x80],
-    pub shape: *const *const ShapeTable,
-}
-
-/// A vector as Bullet keeps it.
-#[repr(C, align(16))]
-#[derive(Clone, Copy, Default)]
-pub struct Aligned<T>(pub T);
-
-/// btCollisionShape's vtable, up to getAabb.
-#[repr(C)]
-pub struct ShapeTable {
-    _first: usize,
-    pub bounds: unsafe extern "C-unwind" fn(
-        *const *const ShapeTable,
-        *const Aligned<Matrix>,
-        *mut Aligned<[f32; 4]>,
-        *mut Aligned<[f32; 4]>,
-    ),
-}
-
 #[cfg(test)]
 impl Water {
-    pub fn of(ghost: *const Ghost) -> Self {
+    pub fn of(ghost: *const SweptObject) -> Self {
         Self {
             _before: [0; 0x60],
             ghost,
@@ -69,21 +44,7 @@ impl Water {
     }
 }
 
-#[cfg(test)]
-impl ShapeTable {
-    pub fn of(
-        bounds: unsafe extern "C-unwind" fn(
-            *const *const ShapeTable,
-            *const Aligned<Matrix>,
-            *mut Aligned<[f32; 4]>,
-            *mut Aligned<[f32; 4]>,
-        ),
-    ) -> Self {
-        Self { _first: 0, bounds }
-    }
-}
-
-/// One of a creation's bodies.
+/// One body of a creation.
 #[repr(C)]
 pub struct Body {
     pub table: *const BodyTable,
@@ -180,19 +141,7 @@ pub struct World {
     pub physics: usize,
 }
 
-/// One impulse, as the push into a queue reads it.
-#[repr(C, align(16))]
-#[derive(Clone, Copy)]
-pub struct Impulse {
-    pub body: i32,
-    pub force: Aligned<[f32; 4]>,
-    /// From the body's origin.
-    pub arm: Aligned<[f32; 4]>,
-    pub place: Matrix,
-    pub flag: u8,
-}
-
-/// How dense each kind of part is: an MSVC hash map from the kind's id, as far as a look into it goes.
+/// The density of each kind of part: an MSVC hash map keyed by the kind's id. Only the fields a lookup reads are named.
 #[repr(C)]
 pub struct Densities {
     _before: [u8; 0x48],
@@ -250,8 +199,8 @@ impl Densities {
 /// thread is in; `None` for a phase in which it may not queue any.
 pub fn queue_for(moment: u32) -> Option<usize> {
     match moment {
-        1 | 6 | 7 => Some(0x200),
-        8 => Some(0x2f0),
+        1 | 6 | 7 => Some(SENT),
+        8 => Some(QUEUED),
         _ => None,
     }
 }
@@ -274,9 +223,6 @@ pub unsafe fn moment() -> u32 {
 const _: () = assert!(mem::offset_of!(Water, ghost) == 0x60);
 const _: () = assert!(mem::offset_of!(Water, names) == 0x321);
 const _: () = assert!(mem::offset_of!(Water, kind) == 0x32c);
-const _: () = assert!(mem::offset_of!(Ghost, transform) == 0x10);
-const _: () = assert!(mem::offset_of!(Ghost, shape) == 0xd0);
-const _: () = assert!(mem::offset_of!(ShapeTable, bounds) == 8);
 const _: () = assert!(mem::offset_of!(Body, id) == 0x20);
 const _: () = assert!(mem::offset_of!(Body, world) == 0x34);
 const _: () = assert!(mem::offset_of!(Body, parts) == 0x150);
@@ -294,11 +240,6 @@ const _: () = assert!(mem::offset_of!(Rigid, velocity) == 0x330);
 const _: () = assert!(mem::offset_of!(Rigid, spin) == 0x340);
 const _: () = assert!(mem::offset_of!(RigidPlace, origin) == 0x40);
 const _: () = assert!(mem::offset_of!(World, physics) == 0x468);
-const _: () = assert!(size_of::<Impulse>() == 0x80);
-const _: () = assert!(mem::offset_of!(Impulse, force) == 0x10);
-const _: () = assert!(mem::offset_of!(Impulse, arm) == 0x20);
-const _: () = assert!(mem::offset_of!(Impulse, place) == 0x30);
-const _: () = assert!(mem::offset_of!(Impulse, flag) == 0x70);
 const _: () = assert!(mem::offset_of!(Densities, end) == 0x48);
 const _: () = assert!(mem::offset_of!(Densities, buckets) == 0x58);
 const _: () = assert!(mem::offset_of!(Densities, mask) == 0x70);
@@ -334,6 +275,32 @@ mod tests {
         let empty = [[&raw const *end; 2]];
         map.buckets = empty.as_ptr();
         assert_eq!(of(&map, 1), 0);
+    }
+
+    #[test]
+    fn a_kind_is_looked_for_in_the_bucket_its_hash_gives() {
+        // The expected buckets were computed separately, from the hash the game's loop uses.
+        let counted: [u8; 0x10] = std::array::from_fn(|at| at as u8);
+        let known = [([1; 0x10], 6), ([2; 0x10], 3), (counted, 7)];
+        let end = Box::new(node(0xff, 99));
+        for (kind, bucket) in known {
+            let only = Box::new(Density {
+                kind,
+                ..node(0, 40)
+            });
+            let mut buckets = [[&raw const *end; 2]; 8];
+            buckets[bucket] = [&raw const *only; 2];
+            let map = Densities {
+                _before: [0; 0x48],
+                end: &raw const *end,
+                _between: 0,
+                buckets: buckets.as_ptr(),
+                _more: [0; 0x10],
+                mask: 7,
+            };
+            // SAFETY: a live map with eight buckets.
+            assert_eq!(unsafe { map.of(&kind) }, 40, "{kind:?}");
+        }
     }
 
     fn node(kind: u8, density: i32) -> Density {

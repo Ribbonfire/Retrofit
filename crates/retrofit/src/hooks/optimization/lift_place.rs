@@ -31,7 +31,7 @@ use crate::game::creation::{Body, Shape, ShapeFlagsFn, Shared};
 use crate::game::image::Image;
 use crate::game::lift::{self, Bodies, Lift, Node};
 use crate::hooks::InstallError;
-use crate::hooks::optimization::kinds::{Met, fetch};
+use crate::hooks::optimization::kinds::{AHEAD, Met, fetch};
 use crate::module::Pinned;
 use crate::patch::call;
 use crate::speed_up;
@@ -50,11 +50,7 @@ const PLACE: [i32; 3] = [4, 4, 1];
 /// The bit in the flags of a body or a shape for which the game answers yes without testing a box.
 const STAYS: u8 = 1 << 7;
 
-/// How far ahead of its turn a shape's record is fetched from memory. The shape itself, which says where the record is, is
-/// fetched twice as far ahead.
-const AHEAD: usize = 16;
-
-/// Whether the lift holds the body's creation. It lets go of the pointer it is given.
+/// Whether the lift holds the body's creation. Releases the pointer it is given.
 type HeldFn = unsafe extern "C-unwind" fn(*const Lift, *mut Shared<Body>) -> u8;
 
 /// Collects all bodies of a body's creation into a set.
@@ -195,30 +191,42 @@ unsafe extern "C-unwind" fn collect_detour(body: *const Body, bodies: *mut Bodie
     let Some((lift, mode)) = ASKED.take() else {
         return;
     };
-    if !proof::holds(hook.game.meet) {
+    if !proof::holds(&hook.game) {
+        stats::LIFT_PLACE.unproven.bump();
         return;
     }
-    // SAFETY: the set is whole now and the game's until its function ends. The bodies in it and the lift are held by the
-    // game, which changes no shape while it goes through them.
-    let held = MET.with_borrow_mut(|met| unsafe {
-        look(&hook.game, &stats::LIFT_PLACE, met, &LAST, &*lift, &*bodies)
+    let held = MET.with_borrow_mut(|met| {
+        LAST.with(|last| {
+            // SAFETY: the set is complete, and it is the game's until its function ends. The game holds the lift and
+            // the bodies in the set, and changes no shape while it loops over them.
+            unsafe { look(&hook.game, &stats::LIFT_PLACE, met, last, &*lift, &*bodies) }
+        })
     });
     ANSWER.set(Some(held));
     if mode == LeverMode::On {
-        // SAFETY: as above. The game reads the head's `left` once, right after this call, and frees the nodes by its `parent`.
-        // Of the node it finds it reads the body, and of that the flags, which end the walk.
-        unsafe {
-            let head = (*bodies).head;
-            (*head).left = if held {
-                (&raw const YES.0).cast_mut()
-            } else {
-                head
-            };
-        }
+        // SAFETY: as above.
+        unsafe { give(&*bodies, held) };
     }
 }
 
-/// Whether the lift holds the creation of these bodies. `last` is the shape that gave the last yes.
+/// Edits the set so that the game's loop over it ends at the first step, with the answer `held`.
+///
+/// # Safety
+/// The set is live and nothing else reads it during the call. Right afterwards the game reads the head's `left` once,
+/// and it frees the nodes from the head's `parent`. Of the first node it reads only the body, and of the body only the
+/// flags, which end the loop.
+unsafe fn give(bodies: &Bodies, held: bool) {
+    let head = bodies.head;
+    let first = if held {
+        (&raw const YES.0).cast_mut()
+    } else {
+        head
+    };
+    // SAFETY: the caller's contract.
+    unsafe { (*head).left = first };
+}
+
+/// Whether the lift holds the creation made up of these bodies. `last` is the shape behind the last yes.
 ///
 /// # Safety
 /// The lift, the set, its bodies and their shapes are live and do not change during the call, and `game` holds the
@@ -227,7 +235,7 @@ unsafe fn look(
     game: &Game,
     counters: &LiftPlaceCounters,
     met: &mut Met,
-    last: &'static std::thread::LocalKey<Cell<Place>>,
+    last: &Cell<Place>,
     lift: &Lift,
     bodies: &Bodies,
 ) -> bool {
@@ -268,7 +276,7 @@ unsafe fn look(
                 return true;
             }
             // SAFETY: as above.
-            unsafe { stays(game, met, shape) }
+            unsafe { stays(game, met, body, shape) }
         })
     });
     counters.shapes.add(gone_through as u64);
@@ -304,10 +312,13 @@ fn fetch_ahead(all: &[Shared<Shape>], number: usize) {
 ///
 /// # Safety
 /// The shape is live and `game` holds the game's functions.
-unsafe fn stays(game: &Game, met: &mut Met, shape: &Shape) -> bool {
+unsafe fn stays(game: &Game, met: &mut Met, body: *const Body, shape: &Shape) -> bool {
     let mut room = 0;
     // SAFETY: the caller's contract.
-    unsafe { met.is_new((*shape.part).kind) && *(game.flags)(shape, &mut room) & STAYS != 0 }
+    unsafe {
+        (!ptr::eq(shape.body.object, body) || met.is_new((*shape.part).kind))
+            && *(game.flags)(shape, &mut room) & STAYS != 0
+    }
 }
 
 /// Whether the game finds the shape's box in the space above the lift.
@@ -317,8 +328,12 @@ unsafe fn stays(game: &Game, met: &mut Met, shape: &Shape) -> bool {
 unsafe fn is_on_lift(game: &Game, place: [i32; 3], shape: &Shape) -> bool {
     // SAFETY: the caller's contract.
     let sides = unsafe { &(*shape.part).sides };
-    let second = second(shape);
-    if is_clear(place, shape.corner, turned(sides, &second, shape)) {
+    let second = second(&shape.third, &shape.first);
+    if is_clear(
+        place,
+        shape.corner,
+        turned(sides, &shape.third, &second, &shape.first),
+    ) {
         return false;
     }
     let mut own = Turned::plain([0; 3]);
@@ -330,9 +345,9 @@ unsafe fn is_on_lift(game: &Game, place: [i32; 3], shape: &Shape) -> bool {
     }
 }
 
-/// Where the second side of a shape's box points: square to the other two.
-fn second(shape: &Shape) -> [i32; 3] {
-    let (a, c) = (shape.third, shape.first);
+/// The direction of a box's second side: the cross product of the third and the first.
+fn second(third: &[i32; 3], first: &[i32; 3]) -> [i32; 3] {
+    let (a, c) = (third, first);
     let product = |i: usize, j: usize| {
         a[i].wrapping_mul(c[j])
             .wrapping_sub(a[j].wrapping_mul(c[i]))
@@ -340,12 +355,12 @@ fn second(shape: &Shape) -> [i32; 3] {
     [product(1, 2), product(2, 0), product(0, 1)]
 }
 
-/// The sides of a shape's box as it is turned in the body. A side is negative when the box goes back from its corner.
-fn turned(sides: &[i32; 3], second: &[i32; 3], shape: &Shape) -> [i32; 3] {
+/// The sides of a shape's box as rotated in the body. A side is negative if the box extends backwards from its corner.
+fn turned(sides: &[i32; 3], third: &[i32; 3], second: &[i32; 3], first: &[i32; 3]) -> [i32; 3] {
     std::array::from_fn(|axis| {
-        (sides[0].wrapping_mul(shape.first[axis]))
+        (sides[0].wrapping_mul(first[axis]))
             .wrapping_add(sides[1].wrapping_mul(second[axis]))
-            .wrapping_add(sides[2].wrapping_mul(shape.third[axis]))
+            .wrapping_add(sides[2].wrapping_mul(third[axis]))
     })
 }
 

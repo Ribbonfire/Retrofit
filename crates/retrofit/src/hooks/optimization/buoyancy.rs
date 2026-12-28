@@ -29,11 +29,13 @@ use std::sync::OnceLock;
 
 use crate::config::LeverMode;
 use crate::game::build::{BuoyancySites, Site};
+use crate::game::bullet::shape::{Aligned, Matrix};
 use crate::game::buoyancy::{
-    self, Aligned, Body, DENSE, DRY, Densities, FindWaterFn, Impulse, LEAST_DENSITY, Matrix, Part,
-    PartPointer, Rigid, Rotation, Shape, World,
+    self, Body, DENSE, DRY, Densities, FindWaterFn, LEAST_DENSITY, Part, PartPointer, Rigid,
+    Rotation, Shape, World,
 };
 use crate::game::image::Image;
+use crate::game::impulse::Impulse;
 use crate::hooks::InstallError;
 use crate::module::Pinned;
 use crate::patch::call;
@@ -241,32 +243,36 @@ pub unsafe fn install(
         .map_err(|_| InstallError::AlreadyInstalled)?;
     let detours = [
         (
+            "the water's push into a queue",
             &sites.queue_call,
             sites.queue_rva,
             queue_detour as QueueFn as usize,
         ),
         (
+            "the water's change of a part's flags",
             &sites.flags_call,
             sites.flags_rva,
             flags_detour as FlagsFn as usize,
         ),
         (
+            "the water's lookup of a rigid body",
             &sites.find_rigid_call,
             sites.find_rigid_rva,
             rigid_detour as FindRigidFn as usize,
         ),
         // The call of the loop goes last. Until it is retargeted the other detours pass every call on to the game.
         (
+            "the water's loop",
             &sites.water_call,
             sites.water.rva,
             water_detour as WaterFn as usize,
         ),
     ];
     let wanted = if mode == LeverMode::Check { 0 } else { 2 };
-    for (site, function, detour) in &detours[wanted..] {
-        // SAFETY: the caller's contract. Each detour has the signature of the function it stands before.
-        unsafe { call::retarget(place(site)? as *mut u8, at(*function)?, *detour) }
-            .map_err(InstallError::at("the water's loop"))?;
+    for &(what, site, function, detour) in &detours[wanted..] {
+        // SAFETY: the caller's contract. Each detour has the signature of the function it replaces.
+        unsafe { call::retarget(place(site)? as *mut u8, at(function)?, detour) }
+            .map_err(InstallError::at(what))?;
     }
     Ok(())
 }
@@ -366,12 +372,14 @@ unsafe fn rigid(
         return found;
     };
     kept.parts.set(kept.parts.get() + scene.parts.len() as u64);
-    let mut shapes = kept.shapes.borrow_mut();
+    // Taken out, so that nothing is borrowed while the game's code runs.
+    let mut shapes = kept.shapes.take();
     if mode == LeverMode::Check {
         let mut checked = kept.checked.borrow_mut();
         checked.body_starts(scene.queue);
         // SAFETY: the scene belongs to a live body, and nothing changes its parts meanwhile.
         unsafe { each(&scene, &mut shapes, |act| checked.expect(act)) };
+        kept.shapes.replace(shapes);
         return found;
     }
     // SAFETY: as above. The queue is the one the loop would have used.
@@ -383,6 +391,7 @@ unsafe fn rigid(
             (game.queue)(scene.queue, &raw const act.impulse);
         });
     }
+    kept.shapes.replace(shapes);
     &raw const NOBODY.0
 }
 
@@ -475,7 +484,7 @@ unsafe fn pool(game: &Game, kept: &Kept) -> Option<Pool> {
         let ghost = &*water.ghost;
         let at = Aligned(ghost.transform);
         let (mut least, mut most) = (Aligned([0.0; 4]), Aligned([0.0; 4]));
-        ((**ghost.shape).bounds)(ghost.shape, &at, &mut least, &mut most);
+        ((*(*ghost.shape).table).bounds)(ghost.shape, &at, &mut least, &mut most);
         Pool {
             surface: most.0[2],
             dense: water.kind == DENSE,

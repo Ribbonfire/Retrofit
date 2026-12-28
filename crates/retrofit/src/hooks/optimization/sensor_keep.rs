@@ -31,11 +31,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::config::LeverMode;
 use crate::game::build::SensorKeepSites;
-use crate::game::bullet::compound::{CollisionShape, CompoundShape};
+use crate::game::bullet::compound::CompoundShape;
+use crate::game::bullet::shape::{COMPOUND, CollisionShape, Matrix};
 use crate::game::bullet::sweep::{
-    COMPOUND, Callback, CallbackVtable, Proxy, SensorCallback, SetShapeFn, SweepFn, SweptObject,
+    Callback, CallbackVtable, Proxy, SensorCallback, SetShapeFn, SweepFn, SweptObject,
 };
-use crate::game::buoyancy::Matrix;
 use crate::game::image::Image;
 use crate::hooks::InstallError;
 use crate::module::Pinned;
@@ -193,10 +193,23 @@ pub unsafe fn install(
 unsafe extern "C-unwind" fn shape_given(object: *mut SweptObject, shape: *const CollisionShape) {
     // Set before the slot was pointed here.
     let hook = HOOK.get().unwrap_or_else(|| std::process::abort());
-    stats::SENSOR_KEEP.shapes.bump();
     // SAFETY: the game's own arguments.
-    unsafe { (hook.set_shape)(object, shape) };
-    // After it: a look that sees the new count sees the new shape too.
+    unsafe { give_shape(hook.set_shape, object, shape) };
+}
+
+/// Gives a body a shape and counts it. The count runs with the lever off too, since results kept earlier have to be
+/// dropped. It goes up after the game's function, so a look that sees the new count also sees the new shape.
+///
+/// # Safety
+/// `set_shape` is the game's function, called with the game's arguments.
+unsafe fn give_shape(
+    set_shape: SetShapeFn,
+    object: *mut SweptObject,
+    shape: *const CollisionShape,
+) {
+    // SAFETY: the caller's contract.
+    unsafe { set_shape(object, shape) };
+    stats::SENSOR_KEEP.shapes.bump();
     SHAPES_GIVEN.fetch_add(1, Ordering::Release);
 }
 

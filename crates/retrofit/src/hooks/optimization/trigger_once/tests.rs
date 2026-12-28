@@ -31,7 +31,12 @@ unsafe extern "C-unwind" fn fake_process(
     SEEN.set(seen);
 }
 
-/// A creation and what it touches, one call of the pair at a time.
+// These tests have no water that `find_water` knows, so the lever never asks for a pair's points.
+unsafe extern "C-unwind" fn never_asked(_: *mut CompoundAlgorithm, _: *mut c_void) {
+    unreachable!("a pair of no known water");
+}
+
+/// A creation, the trigger it touches, and one call for the pair.
 #[derive(Clone, Copy)]
 struct Scene {
     parts: i32,
@@ -101,6 +106,7 @@ impl Scene {
         }
         let lever = Lever {
             process: fake_process,
+            manifolds: never_asked,
             water_vtable: WATER_VTABLE,
             mode,
             counters,
@@ -116,12 +122,14 @@ impl Scene {
         };
         // SAFETY: the test's live algorithm, wrappers, bodies, proxy and list.
         unsafe { lever.run(call) };
-        let left_out = watch.holds(call.algorithm);
+        let left_out = watch.misses(LeverMode::Check, call.algorithm);
         assert_eq!(
             left_out,
             mode == LeverMode::Check && counters.left_out.get() == 1
         );
         let seen = SEEN.take();
+        // The game drops an outdated algorithm's children before it runs it again.
+        assert_eq!(algorithm.revision == OUTDATED, seen.is_empty());
         assert!(seen.is_empty() || seen == [(call.algorithm, wrappers)]);
         !seen.is_empty()
     }
@@ -191,6 +199,7 @@ fn a_solid_body_with_the_water_s_proxy_is_not_the_water() {
     let counters = TriggerOnceCounters::new();
     let lever = Lever {
         process: fake_process,
+        manifolds: never_asked,
         water_vtable: WATER_VTABLE,
         mode: LeverMode::On,
         counters: &counters,
@@ -231,8 +240,17 @@ fn an_address_that_comes_back_for_another_pair_is_forgotten() {
     watch.note(first, true);
     watch.note(second, true);
     watch.note(first, false);
-    assert!(!watch.holds(first));
-    assert!(watch.holds(second));
+    assert!(!watch.misses(LeverMode::Check, first));
+    assert!(watch.misses(LeverMode::Check, second));
+}
+
+#[test]
+fn what_was_noted_before_a_pause_is_forgotten() {
+    let watch = Watch::new();
+    let algorithm = ptr::without_provenance_mut::<CompoundAlgorithm>(0x100);
+    watch.note(algorithm, true);
+    assert!(!watch.misses(LeverMode::Off, algorithm));
+    assert!(!watch.misses(LeverMode::Check, algorithm));
 }
 
 #[test]
@@ -240,6 +258,7 @@ fn off_reads_nothing_and_goes_to_the_game() {
     let counters = TriggerOnceCounters::new();
     let lever = Lever {
         process: fake_process,
+        manifolds: never_asked,
         water_vtable: WATER_VTABLE,
         mode: LeverMode::Off,
         counters: &counters,

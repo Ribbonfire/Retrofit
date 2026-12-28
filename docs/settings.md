@@ -3,6 +3,9 @@
 Retrofit reads `retrofit.ini` from `DLLModules\Retrofit` once, when the game starts. Every key is optional and keys
 ignore case. Anything after `;` or `#` is a comment. Notepad's UTF-8 and "Unicode" encodings both work.
 
+An update keeps the file you have, so keys added since then are not in it and run at their defaults. To change one, add
+its line yourself, for example `lift_aim=off`.
+
 A switch takes `1` or `0`, and also `on`/`off`, `yes`/`no` or `true`/`false`. A line Retrofit cannot read is named in
 `retrofit.log` and the key keeps the value it had before that line. An `editor_draw_distance` out of range is
 clamped.

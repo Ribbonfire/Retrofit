@@ -217,6 +217,8 @@ the eight corners of its box. A large building can be a single group of parts, h
 `part_cull` tests four parts at once with the same arithmetic, and checks only the farthest corner instead of all eight.
 The lists come out the same and in the same order. Parts with coordinates too large for this are tested the game's way.
 
+Under SM RTX, `part_cull`, `texture_mark` and `light_place` have nothing to do, because it draws the game by itself.
+
 ## Joints and contacts row by row
 
 The Simple levels solve every creation with Bullet's sequential impulses. Each joint and contact becomes a few rows, and

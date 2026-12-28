@@ -7,11 +7,12 @@ use super::*;
 use crate::config::LeverMode;
 use crate::game::bullet::compound::PairCache;
 use crate::game::bullet::contact::test_proxies::{TestProxy, WATER_VTABLE};
-use crate::game::bullet::convex::test_algorithms::TestAlgorithm;
+use crate::game::bullet::convex::test_algorithms::{TestAlgorithm, manifold_of};
 use crate::game::bullet::ghost::test_ghosts::TestGhost;
 use crate::game::bullet::islands::test_objects::body_with_flags;
+use crate::game::bullet::shape::ShapeTable;
 use crate::game::bullet::test_objects::array_to_read;
-use crate::game::buoyancy::{ShapeTable, Water};
+use crate::game::buoyancy::Water;
 use crate::hooks::optimization::test_choices::Choices;
 use crate::stats::TriggerOnceCounters;
 
@@ -34,7 +35,7 @@ unsafe extern "C-unwind" fn model_find(manager: usize, _: u32, _: bool) -> *cons
 }
 
 unsafe extern "C-unwind" fn model_bounds(
-    _: *const *const ShapeTable,
+    _: *const CollisionShape,
     at: *const Aligned<Matrix>,
     least: *mut Aligned<[f32; 4]>,
     most: *mut Aligned<[f32; 4]>,
@@ -64,7 +65,24 @@ unsafe extern "C-unwind" fn model_process(
     }
 }
 
-/// The lever's look at a game with no water of any number.
+/// Lists the manifold of every part's algorithm, whatever its class, as the game's function does.
+unsafe extern "C-unwind" fn model_manifolds(algorithm: *mut CompoundAlgorithm, to: *mut c_void) {
+    let to = to.cast::<AlignedArray<*mut PersistentManifold>>();
+    // SAFETY: the scene's algorithm, whose pairs hold test algorithms, and the lever's list, whose buffer has room for
+    // all of them.
+    unsafe {
+        for pair in islands::elements(&raw const (*(*algorithm).pairs).pairs) {
+            if pair.algorithm.is_null() {
+                continue;
+            }
+            let (size, data) = islands::array_parts(to);
+            data.add(size as usize).write(manifold_of(pair.algorithm));
+            islands::set_size(to, size + 1);
+        }
+    }
+}
+
+/// A game in which no water is found.
 pub(in super::super) fn no_water() -> Game {
     WATER.set(ptr::null());
     Game {
@@ -213,6 +231,7 @@ impl Scene {
         self.call(|scene, game, [creation, water]| {
             let lever = Lever {
                 process: model_process,
+                manifolds: model_manifolds,
                 water_vtable: WATER_VTABLE,
                 mode,
                 counters: &scene.counters,
@@ -389,9 +408,29 @@ fn check_makes_every_call_and_counts_a_creation_that_did_not_touch() {
 }
 
 #[test]
+fn check_goes_on_for_as_long_as_on_would_and_sees_the_points_of_two_boxes() {
+    let mut scene = Scene::block([0.0; 3]);
+    assert!(scene.reaches_the_game(LeverMode::Check));
+    // The anchor's part leaves the water while another stays in it, a box handled by the game's box-box algorithm.
+    for algorithm in &mut scene.algorithms {
+        algorithm.set_points(0);
+    }
+    let mut boxes = TestAlgorithm::with_manifold(true, 0).of_class(CONVEX_VTABLE + 8);
+    boxes.set_distances(&[-0.5]);
+    scene.pairs[5].algorithm = boxes.pointer();
+    scene.algorithms.push(boxes);
+    assert!(scene.reaches_the_game(LeverMode::Check));
+    assert_eq!(scene.counted(), [1, 1, 0]);
+    // In on mode the point would still be there. Here the game has cleared it, so the pair is computed again.
+    assert!(scene.reaches_the_game(LeverMode::On));
+    assert_eq!(scene.counted(), [2, 1, 0]);
+}
+
+#[test]
 fn the_oldest_anchor_makes_room_for_one_too_many() {
     let anchors = Anchors::new();
-    let algorithm = |index: usize| ptr::without_provenance::<CompoundAlgorithm>(8 + index * 8);
+    let shape = ptr::without_provenance::<CompoundShape>;
+    let algorithm = |index: usize| (ptr::without_provenance(8 + index * 8), shape(8));
     let anchor = |deep| Some(Anchor { deep, touching: 0 });
     for index in 0..=MOST {
         anchors.set(algorithm(index), anchor(index));
@@ -403,4 +442,8 @@ fn the_oldest_anchor_makes_room_for_one_too_many() {
     anchors.set(algorithm(1), None);
     assert_eq!(anchors.of(algorithm(1)), None);
     assert_eq!(anchors.of(algorithm(2)), anchor(2));
+    // The same algorithm address with another creation's shape.
+    assert_eq!(anchors.of((algorithm(2).0, shape(16))), None);
+    anchors.set((algorithm(2).0, shape(16)), anchor(5));
+    assert_eq!(anchors.of(algorithm(2)), None);
 }

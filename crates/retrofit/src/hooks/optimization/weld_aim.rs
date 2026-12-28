@@ -22,7 +22,7 @@ use crate::game::build::WeldAimSites;
 use crate::game::creation::{Shape, ShapeFlagsFn, Shared};
 use crate::game::image::Image;
 use crate::hooks::InstallError;
-use crate::hooks::optimization::kinds::{Met, fetch};
+use crate::hooks::optimization::kinds::{Met, each_kind};
 use crate::module::Pinned;
 use crate::patch::call;
 use crate::speed_up;
@@ -33,10 +33,6 @@ mod tests;
 
 /// The bit in a shape's flags that keeps it from being welded, the only one the tool reads.
 const NOT_WELDABLE: u8 = 1 << 1;
-
-/// How far ahead of its turn a shape's record is fetched from memory. The shape itself, which says where the record is, is
-/// fetched twice as far ahead.
-const AHEAD: usize = 16;
 
 struct Hook {
     flags: ShapeFlagsFn,
@@ -81,10 +77,6 @@ unsafe extern "C-unwind" fn detour(shape: *const Shape, room: *mut u8) -> *const
     // Set before the call was retargeted.
     let hook = HOOK.get().unwrap_or_else(|| std::process::abort());
     let mode = speed_up::lever(hook.mode);
-    if mode == LeverMode::Off {
-        // SAFETY: the game's own arguments.
-        return unsafe { (hook.flags)(shape, room) };
-    }
     WALK.with_borrow_mut(|walk| {
         // SAFETY: the game's own arguments. The tool loops over the lists of bodies it holds, which do not change
         // meanwhile.
@@ -129,7 +121,14 @@ impl Walk {
         shape: *const Shape,
         room: *mut u8,
     ) -> *const u8 {
-        // SAFETY: the caller's contract: between `next` and `end` lies what is left of a list that has not changed.
+        if mode == LeverMode::Off {
+            // The speed-ups can be switched off in the middle of a body, and its list may be gone when they are back
+            // on.
+            self.stop();
+            // SAFETY: the caller's contract.
+            return unsafe { flags(shape, room) };
+        }
+        // SAFETY: the caller's contract. `next` to `end` is the rest of a list that has not changed.
         let follows =
             self.next != self.end && ptr::eq(unsafe { (*self.next).object }.cast_const(), shape);
         // SAFETY: the caller's contract.
@@ -189,43 +188,26 @@ impl Walk {
         {
             return false;
         }
-        self.met.forget();
-        self.ours = true;
-        let mut kinds = 0;
-        for (number, shape) in all.iter().enumerate() {
-            fetch_ahead(all, number);
-            // SAFETY: a shape in a live body's list is live.
-            let (part, holder) = unsafe { ((*shape.object).part, (*shape.object).body.object) };
-            if part.is_null() || !ptr::eq(holder, body) {
-                return false;
-            }
-            // SAFETY: a live shape's record is its own and lives with it.
-            if self.ours && self.met.is_new(unsafe { (*part).kind }) {
-                kinds += 1;
-                let mut room = 0;
-                // SAFETY: a live shape, and room for one byte.
-                self.ours = unsafe { *flags(shape.object, &mut room) } & NOT_WELDABLE == 0;
-            }
+        let (mut ours, mut kinds) = (true, 0);
+        // SAFETY: the caller's contract.
+        let whole = unsafe {
+            each_kind(body, &mut self.met, |shape| {
+                if ours {
+                    kinds += 1;
+                    let mut room = 0;
+                    ours = *flags(shape.object, &mut room) & NOT_WELDABLE == 0;
+                }
+            })
+        };
+        if !whole {
+            return false;
         }
+        self.ours = ours;
         counters.bodies.bump();
         counters.parts.add(all.len() as u64);
         counters.kinds.add(kinds);
         let bounds = all.as_ptr_range();
         (self.next, self.end) = (bounds.start, bounds.end);
         true
-    }
-}
-
-fn fetch_ahead(all: &[Shared<Shape>], number: usize) {
-    if let Some(far) = all.get(number + 2 * AHEAD) {
-        // SAFETY: a shape in a body's list is live. Only the fields' places are taken here.
-        let (part, body) =
-            unsafe { (&raw const (*far.object).part, &raw const (*far.object).body) };
-        fetch(part);
-        fetch(body);
-    }
-    if let Some(near) = all.get(number + AHEAD) {
-        // SAFETY: a shape in a body's list is live.
-        fetch(unsafe { (*near.object).part });
     }
 }

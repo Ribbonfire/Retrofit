@@ -54,6 +54,14 @@ pub fn taken(code: &[u8; LEA_LEN], site: usize) -> Option<usize> {
         .flatten()
 }
 
+/// One `lea` to retarget: the instruction at `site`, which must load `expected`, will load `target`.
+#[derive(Clone, Copy)]
+pub struct Load {
+    pub site: *mut u8,
+    pub expected: usize,
+    pub target: usize,
+}
+
 /// Points the `lea` at `site`, which must load `expected`, at `target` through a published jump. If the site then
 /// cannot be written, the jump stays unused: published code is never freed.
 ///
@@ -64,35 +72,67 @@ pub fn taken(code: &[u8; LEA_LEN], site: usize) -> Option<usize> {
 /// - Whoever calls the address the `lea` loads can call `target` the same way: same arguments, same calling
 ///   convention, same return.
 pub unsafe fn retarget(site: *mut u8, expected: usize, target: usize) -> Result<(), RetargetError> {
-    // SAFETY: the caller guarantees `LEA_LEN` mapped bytes at `site`; the read needs no alignment.
-    let code = unsafe { ptr::read_unaligned(site.cast::<[u8; LEA_LEN]>()) };
-    let found = taken(&code, site as usize);
-    if found != Some(expected) {
-        return Err(RetargetError::Foreign(found));
-    }
-    // SAFETY: the caller guarantees the site lies in a loaded image's code, and whoever loads the address enters it
-    // with a call. A `lea`'s displacement reaches as far as a call's, so call reach is the right bound.
-    let start =
-        unsafe { stub::publish_jump(site as usize, target) }.map_err(RetargetError::Publish)?;
-    let displacement = i32::try_from(start as i64 - (site as usize + LEA_LEN) as i64)
-        .map_err(|_| RetargetError::OutOfReach)?;
-    let at = site.wrapping_add(DISPLACEMENT_AT);
-    let write = || {
-        // SAFETY: the displacement's four bytes, inside the checked `lea` that `with_writable` made writable; the
-        // caller guarantees no thread runs or reads them.
-        unsafe { ptr::copy_nonoverlapping(displacement.to_le_bytes().as_ptr(), at, 4) };
+    let load = Load {
+        site,
+        expected,
+        target,
     };
-    // SAFETY: the caller guarantees the four bytes are mapped.
-    unsafe { memory::with_writable(at as *const _, 4, write) }.map_err(RetargetError::Protect)?;
-    // SAFETY: an always-valid pseudo handle and the bytes just written. As in `code::write_jump`, on x86-64 the flush
-    // is what the documentation requires, not what makes the new code visible.
-    unsafe { FlushInstructionCache(GetCurrentProcess(), at as *const _, 4) };
+    // SAFETY: the caller's contract.
+    unsafe { retarget_all(&[load]) }
+}
+
+/// Retargets every `lea` in `loads` the way [`retarget`] does, or none of them. Nothing is written unless each one
+/// loads its expected address, can reach its jump, and they all lie in one span of pages that can be made writable at
+/// once.
+///
+/// # Safety
+/// As for [`retarget`], for every load. All of them are in one loaded image.
+pub unsafe fn retarget_all(loads: &[Load]) -> Result<(), RetargetError> {
+    for load in loads {
+        // SAFETY: the caller's contract.
+        let code = unsafe { ptr::read_unaligned(load.site.cast::<[u8; LEA_LEN]>()) };
+        let found = taken(&code, load.site as usize);
+        if found != Some(load.expected) {
+            return Err(RetargetError::Foreign(found));
+        }
+    }
+    let mut writes = Vec::with_capacity(loads.len());
+    for load in loads {
+        // SAFETY: the caller guarantees the site lies in a loaded image's code, and whoever loads the address calls it.
+        // A `lea`'s displacement reaches as far as a call's.
+        let start = unsafe { stub::publish_jump(load.site as usize, load.target) }
+            .map_err(RetargetError::Publish)?;
+        let displacement = i32::try_from(start as i64 - (load.site as usize + LEA_LEN) as i64)
+            .map_err(|_| RetargetError::OutOfReach)?;
+        writes.push((load.site.wrapping_add(DISPLACEMENT_AT), displacement));
+    }
+    let places = || writes.iter().map(|&(at, _)| at as usize);
+    let (Some(first), Some(last)) = (places().min(), places().max()) else {
+        return Ok(());
+    };
+    let span = last + 4 - first;
+    let write = || {
+        for &(at, displacement) in &writes {
+            // SAFETY: the displacement's four bytes, inside a checked `lea` and in the span `with_writable` made
+            // writable. The caller guarantees no thread runs or reads them.
+            unsafe { ptr::copy_nonoverlapping(displacement.to_le_bytes().as_ptr(), at, 4) };
+        }
+    };
+    // SAFETY: every site is mapped (the caller's contract), and so is the code between them in the same image.
+    unsafe { memory::with_writable(first as *const _, span, write) }
+        .map_err(RetargetError::Protect)?;
+    // SAFETY: an always-valid pseudo handle and the span just written. As in `code::write_jump`, on x86-64 the flush is
+    // what the documentation requires, not what makes the new code visible.
+    unsafe { FlushInstructionCache(GetCurrentProcess(), first as *const _, span) };
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::UnsafeCell;
+
     use super::*;
+    use crate::patch::code::{self, JUMP_LEN};
 
     const SITE: usize = 0x1_4028_cee0;
 
@@ -121,5 +161,75 @@ mod tests {
         let mut mov = lea(0x48, 0x15, 0x4409);
         mov[1] = 0x8b;
         assert_eq!(taken(&mov, SITE), None);
+    }
+
+    /// Bytes in this image that no thread runs: two `lea`s with filler between them.
+    struct Code(UnsafeCell<[u8; 64]>);
+
+    // SAFETY: each instance is used by a single test.
+    unsafe impl Sync for Code {}
+
+    impl Code {
+        const LOADS: [usize; 2] = [3, 40];
+
+        fn with(&self, taken: [usize; 2]) {
+            let base = self.0.get().cast::<u8>();
+            for (at, address) in Self::LOADS.into_iter().zip(taken) {
+                let site = base.wrapping_add(at);
+                let displacement = address as i64 - (site as usize + LEA_LEN) as i64;
+                let displacement = i32::try_from(displacement).expect("in one image");
+                // SAFETY: inside the bytes, which only this test uses.
+                unsafe {
+                    site.cast::<[u8; LEA_LEN]>()
+                        .write(lea(0x48, 0x15, displacement))
+                };
+            }
+        }
+
+        fn takes(&self) -> [Option<usize>; 2] {
+            Self::LOADS.map(|at| {
+                let site = self.0.get().cast::<u8>().wrapping_add(at);
+                // SAFETY: as above.
+                taken(
+                    &unsafe { site.cast::<[u8; LEA_LEN]>().read() },
+                    site as usize,
+                )
+            })
+        }
+
+        fn loads(&self, expected: [usize; 2], target: [usize; 2]) -> [Load; 2] {
+            std::array::from_fn(|one| Load {
+                site: self.0.get().cast::<u8>().wrapping_add(Self::LOADS[one]),
+                expected: expected[one],
+                target: target[one],
+            })
+        }
+    }
+
+    #[test]
+    fn two_loads_go_together_or_not_at_all() {
+        static CODE: Code = Code(UnsafeCell::new([0x90; 64]));
+        static TAKEN: [u8; 2] = [0; 2];
+        let [first, second] = [0, 1].map(|at| &raw const TAKEN[at] as usize);
+        let target = [0x1000, 0x2000];
+        CODE.with([first, second]);
+        // SAFETY: bytes that nothing runs, here and below.
+        let refused = unsafe { retarget_all(&CODE.loads([first, second + 1], target)) };
+        assert!(
+            matches!(refused, Err(RetargetError::Foreign(Some(found))) if found == second),
+            "{refused:?}"
+        );
+        assert_eq!(CODE.takes(), [Some(first), Some(second)]);
+        // SAFETY: as above.
+        unsafe { retarget_all(&CODE.loads([first, second], target)) }.expect("retargeted");
+        for (jump, target) in CODE.takes().into_iter().zip(target) {
+            let jump = jump.expect("still a load") as *const u8;
+            // SAFETY: the published jump's bytes.
+            let bytes = unsafe { std::slice::from_raw_parts(jump, JUMP_LEN) };
+            assert_eq!(bytes, code::jump_to(target));
+        }
+        // SAFETY: as above.
+        let between = unsafe { CODE.0.get().read() };
+        assert!(between[10..40].iter().all(|&byte| byte == 0x90));
     }
 }

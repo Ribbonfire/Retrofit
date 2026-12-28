@@ -1,4 +1,6 @@
 use super::*;
+use crate::game::creation::Shared;
+use crate::hooks::optimization::test_choices::Choices;
 
 /// A body whose transform and vtable answers are set by the tests.
 #[repr(C)]
@@ -39,33 +41,21 @@ fn body(first: u32) -> Box<TestBody> {
 /// A lamp and everything it points to, each in its own allocation as in the game.
 struct TestLamp {
     lamp: Box<Lamp>,
-    part: Box<Part>,
-    kind: Box<Kind>,
+    part: Box<Shape>,
+    kind: Box<Part>,
     effect: Box<Effect>,
 }
 
 impl TestLamp {
     fn on(body: &TestBody, cell: i32) -> Self {
-        let kind = Box::new(Kind {
-            _before: [0; _],
-            middle: [1, 2, 3],
-        });
-        let part = Box::new(Part {
-            _before: [0; _],
-            cell: [cell; 9],
-            _then: 0,
-            kind: &*kind,
-            _between: [0; _],
-            body: &body.object,
-        });
-        let effect = Box::new(Effect {
-            _before: [0; _],
-            fixed_to: -1,
-            _between: [0; _],
-            place: [0; 7],
-            _then: [0; _],
-            state: 0,
-        });
+        // SAFETY: both are numbers and raw pointers, for which zero bytes are valid.
+        let (mut kind, mut part): (Box<Part>, Box<Shape>) =
+            unsafe { (Box::new(mem::zeroed()), Box::new(mem::zeroed())) };
+        kind.middle = [1, 2, 3];
+        (part.corner, part.third, part.first) = ([cell; 3], [cell; 3], [cell; 3]);
+        part.part = &*kind;
+        part.body = on(body);
+        let effect = Box::new(Effect::untold());
         let lamp = Box::new(Lamp {
             _before: [0; _],
             part: &*part,
@@ -82,20 +72,28 @@ impl TestLamp {
         }
     }
 
-    /// What the game would have the effect say.
-    fn right(&self) -> Answer {
+    /// The place the game would give the effect.
+    fn right(&self) -> Place {
         // SAFETY: the test keeps the body alive.
-        let place = unsafe { (*self.part.body.cast::<TestBody>()).place };
+        let place = unsafe { (*body_of(&self.part).cast::<TestBody>()).place };
         answer(&place, &self.part, &self.kind)
     }
 }
 
-/// Stands for the product of the two places: every input has a part in it.
-fn answer(place: &BodyPlace, part: &Part, kind: &Kind) -> Answer {
+fn on(body: &TestBody) -> Shared<crate::game::creation::Body> {
+    Shared {
+        object: (&raw const *body).cast_mut().cast(),
+        count: ptr::null_mut(),
+    }
+}
+
+/// Stands in for the product of the two transforms. Every input affects it.
+fn answer(place: &BodyPlace, part: &Shape, kind: &Part) -> Place {
     let body = place
         .iter()
         .fold(0u32, |sum, part| sum.wrapping_mul(31).wrapping_add(*part));
-    let cell = part.cell.iter().fold(body, |sum, part| {
+    let seat = [part.corner, part.third, part.first];
+    let cell = seat.as_flattened().iter().fold(body, |sum, part| {
         sum.wrapping_mul(31).wrapping_add(*part as u32)
     });
     let all = kind
@@ -133,14 +131,14 @@ unsafe extern "C-unwind" fn lamp_by_game(lamp: *const Lamp, _: f32) {
     unsafe {
         let part = &*(*lamp).part;
         let effect = (*lamp).effect.cast_mut();
-        let body = &*part.body.cast::<TestBody>();
+        let body = &*body_of(part).cast::<TestBody>();
         if effect.is_null() || ((*lamp).fixed && (!body.ready || body.leaving)) {
             return;
         }
         if (*effect).fixed_to != -1 || (*effect).state & GONE != 0 {
             return;
         }
-        let mut place = answer(&body.place, part, &*part.kind);
+        let mut place = answer(&body.place, part, &*part.part);
         place[0] = place[0].wrapping_add(SKEW.get());
         (*effect).place = place;
     }
@@ -200,9 +198,10 @@ fn lamps_at_rest_are_left_out_and_their_body_is_asked_once_a_walk() {
 
 #[test]
 fn a_change_of_anything_the_place_depends_on_has_the_game_work_it_out() {
-    let changes: [fn(&mut TestLamp); 4] = [
-        |lamp| lamp.part.cell[8] += 1,
-        |lamp| lamp.part.cell[0] -= 1,
+    let changes: [fn(&mut TestLamp); 5] = [
+        |lamp| lamp.part.first[2] += 1,
+        |lamp| lamp.part.third[1] += 1,
+        |lamp| lamp.part.corner[0] -= 1,
         |lamp| lamp.kind.middle[2] = 9,
         // Something else set another place. The game corrects it in the next frame.
         |lamp| lamp.effect.place[6] ^= 1,
@@ -224,11 +223,11 @@ fn another_effect_or_kind_or_body_is_not_taken_for_the_one_known() {
     scene[1].lamp.effect = &*scene[1].effect;
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
     scene[1].kind = another.kind;
-    scene[1].part.kind = &*scene[1].kind;
+    scene[1].part.part = &*scene[1].kind;
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
     let second = self::body(2);
-    scene[1].part.body = &second.object;
-    // Once to learn that the body rests, once to learn the lamp's place on it.
+    scene[1].part.body = on(&second);
+    // One walk to learn that the body rests, one to store the lamp's result.
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
@@ -249,32 +248,56 @@ fn a_body_that_moves_leaves_its_lamps_to_the_game() {
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
 }
 
+type Refusal = fn(&mut TestBody, &mut TestLamp);
+
 #[test]
 fn a_lamp_whose_effect_did_not_take_the_place_is_the_games_until_it_does() {
-    // Fixed to something, gone, or on a building that is not ready or is leaving.
-    let refuse: [fn(&mut TestBody, &mut TestLamp); 4] = [
-        |_, lamp| lamp.effect.fixed_to = 4,
-        |_, lamp| lamp.effect.state = GONE,
-        |body, lamp| (lamp.lamp.fixed, body.ready) = (true, false),
-        |body, lamp| (lamp.lamp.fixed, body.leaving) = (true, true),
+    // Attached to something, gone, or on a building that is not ready or is leaving. In the last two cases the
+    // building's transform is not requested until later, so learning takes one walk more.
+    let refuse: [(Refusal, u32); 4] = [
+        (|_, lamp| lamp.effect.fixed_to = 4, 1),
+        (|_, lamp| lamp.effect.state = GONE, 1),
+        (
+            |body, lamp| (lamp.lamp.fixed, body.ready) = (true, false),
+            2,
+        ),
+        (
+            |body, lamp| (lamp.lamp.fixed, body.leaving) = (true, true),
+            2,
+        ),
     ];
-    for refuse in refuse {
+    for (refuse, walks_to_learn) in refuse {
         let mut body = body(1);
         let mut scene = vec![TestLamp::on(&body, 1)];
-        scene[0].part.body = &raw const body.object;
+        scene[0].part.body = on(&body);
         refuse(&mut body, &mut scene[0]);
-        scene[0].part.body = &raw const body.object;
+        scene[0].part.body = on(&body);
         let mut lamps = Lamps::default();
         for _ in 0..4 {
             assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
             assert_eq!(scene[0].effect.place, [0; 7]);
         }
         (body.ready, body.leaving) = (true, false);
-        scene[0].part.body = &raw const body.object;
+        scene[0].part.body = on(&body);
         (scene[0].effect.fixed_to, scene[0].effect.state) = (-1, 0);
-        assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
-        assert_eq!(scene[0].effect.place, scene[0].right());
+        for _ in 0..walks_to_learn {
+            assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
+            assert_eq!(scene[0].effect.place, scene[0].right());
+        }
         assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
+    }
+}
+
+#[test]
+fn a_building_that_is_not_ready_or_is_leaving_is_not_asked_for_its_place() {
+    for (ready, leaving) in [(false, false), (true, true)] {
+        let mut body = body(1);
+        (body.ready, body.leaving) = (ready, leaving);
+        let mut scene = vec![TestLamp::on(&body, 1)];
+        scene[0].lamp.fixed = true;
+        let asked = ASKED.get();
+        assert_eq!(walk(&mut Lamps::default(), LeverMode::On, &scene), 1);
+        assert_eq!(ASKED.get(), asked);
     }
 }
 
@@ -285,7 +308,7 @@ fn a_lamp_with_no_effect_or_no_body_yet_is_the_games() {
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 1);
     scene[1].lamp.effect = &*scene[1].effect;
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
-    scene[1].part.body = ptr::null();
+    scene[1].part.body.object = ptr::null_mut();
     let found = COUNTED.with(|counters| {
         let mut found = Found::Passing;
         // Here the game would look the body up, which the tests' version cannot do.
@@ -319,6 +342,27 @@ fn outside_of_a_walk_every_lamp_is_the_games() {
 }
 
 #[test]
+fn what_changed_while_the_lever_was_paused_is_worked_out_when_it_goes_on() {
+    let (mut lamps, mut body, mut scene) = settled(4);
+    // A pause, in which the game updates the lamps on its own. The body moves and so does a lamp on it, then the body
+    // moves again, to a place no lamp was updated for.
+    body.place[2] = 50;
+    scene[2].part.corner[1] += 3;
+    scene.iter().for_each(|lamp| {
+        // SAFETY: a live lamp.
+        unsafe { step(&GAME, &*lamp.lamp, 0.0) };
+    });
+    body.place[2] = 60;
+    for lamp in &mut scene {
+        lamp.part.body = on(&body);
+    }
+    for left_to_the_game in [4, 4, 0] {
+        assert_eq!(walk(&mut lamps, LeverMode::On, &scene), left_to_the_game);
+        assert!(scene.iter().all(|lamp| lamp.effect.place == lamp.right()));
+    }
+}
+
+#[test]
 fn lamps_that_come_and_go_are_found_and_many_are_learned_anew() {
     let (mut lamps, body, mut scene) = settled(40);
     scene.remove(7);
@@ -334,6 +378,16 @@ fn lamps_that_come_and_go_are_found_and_many_are_learned_anew() {
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 40);
     assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
     assert_eq!(lamps.known.len(), 40);
+}
+
+#[test]
+fn an_order_all_of_which_is_another_is_learned_anew() {
+    let (mut lamps, _body, mut scene) = settled(40);
+    scene.reverse();
+    for left_to_the_game in [0, 40, 40, 0] {
+        assert_eq!(walk(&mut lamps, LeverMode::On, &scene), left_to_the_game);
+    }
+    assert_eq!(walk(&mut lamps, LeverMode::On, &scene), 0);
 }
 
 #[test]
@@ -369,13 +423,8 @@ fn a_walk_that_unwinds_ends_all_the_same() {
 
 #[test]
 fn over_many_random_changes_every_light_is_where_the_game_would_have_it() {
-    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
-    let mut random = move |below: usize| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        (seed % below as u64) as usize
-    };
+    let mut choices = Choices::new(0x9e37_79b9_7f4a_7c15);
+    let mut random = |below| choices.below(below);
     let mut bodies: Vec<Box<TestBody>> = (0..4).map(body).collect();
     let mut scene: Vec<TestLamp> = (0..60)
         .map(|at| TestLamp::on(&bodies[at % 4], at as i32))
@@ -387,9 +436,13 @@ fn over_many_random_changes_every_light_is_where_the_game_would_have_it() {
             let at = random(scene.len());
             match random(7) {
                 0 => bodies[random(4)].place[random(16)] = random(3) as u32,
-                1 => scene[at].part.cell[random(9)] = random(3) as i32,
+                1 => {
+                    let part = &mut scene[at].part;
+                    let axis = [&mut part.corner, &mut part.third, &mut part.first];
+                    axis[random(3)][random(3)] = random(3) as i32;
+                }
                 2 => scene[at].kind.middle[random(3)] = random(3) as u32,
-                3 => scene[at].part.body = (&raw const *bodies[random(4)]).cast(),
+                3 => scene[at].part.body = on(&bodies[random(4)]),
                 4 => scene[at] = TestLamp::on(&bodies[random(4)], random(5) as i32),
                 5 => scene.swap(at, 0),
                 _ => scene[at].effect.place[random(7)] = random(3) as u32,

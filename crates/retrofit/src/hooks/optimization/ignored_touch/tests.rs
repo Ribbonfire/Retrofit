@@ -23,9 +23,34 @@ const GAME: Game = Game {
     callback_table: TABLE,
 };
 
-/// Works out a pair with a callback of this vtable. Whether the game's function ran, and the counters: met, left out, equal,
-/// differed.
+/// Stands in for the game's function as it really behaves: a touch with an ignored object is not noted.
+unsafe extern "C-unwind" fn touches_what_counts(
+    _: *mut c_void,
+    asked: *const c_void,
+    met: *const c_void,
+    callback: *mut AnyContact,
+) {
+    // SAFETY: the callback of these tests and its set.
+    unsafe {
+        if !(*callback).leaves_out(asked) && !(*callback).leaves_out(met) {
+            (*callback).touched = true;
+        }
+    }
+}
+
+/// Tests a pair with a callback of this vtable. Returns whether a touch was noted, and the counters: met, left out,
+/// equal, differed.
 fn pair(table: usize, mode: LeverMode, asked: usize, met: usize) -> (bool, [u64; 4]) {
+    pair_by(&GAME, table, mode, asked, met)
+}
+
+fn pair_by(
+    game: &Game,
+    table: usize,
+    mode: LeverMode,
+    asked: usize,
+    met: usize,
+) -> (bool, [u64; 4]) {
     let (mut callback, _nodes) = leaving_out(table, [0x10, LEFT_OUT, 0x30]);
     let counters = IgnoredTouchCounters::new();
     let arguments = (
@@ -34,8 +59,8 @@ fn pair(table: usize, mode: LeverMode, asked: usize, met: usize) -> (bool, [u64;
         ptr::without_provenance(met),
         &raw mut callback,
     );
-    // SAFETY: the callback and its set live here, and the game's function of the tests reads nothing else.
-    unsafe { work_out(&GAME, mode, &counters, arguments) };
+    // SAFETY: the callback and its set are live, and the tests' version of the game's function reads nothing else.
+    unsafe { work_out(game, mode, &counters, arguments) };
     let counted = [
         &counters.met,
         &counters.left_out,
@@ -78,5 +103,13 @@ fn check_mode_works_the_pair_out_and_counts_an_answer_that_changes() {
     assert_eq!(
         pair(TABLE, LeverMode::Check, COUNTS, LEFT_OUT),
         (true, [1, 1, 0, 1])
+    );
+    let game = Game {
+        pair: touches_what_counts,
+        ..GAME
+    };
+    assert_eq!(
+        pair_by(&game, TABLE, LeverMode::Check, COUNTS, LEFT_OUT),
+        (false, [1, 1, 1, 0])
     );
 }

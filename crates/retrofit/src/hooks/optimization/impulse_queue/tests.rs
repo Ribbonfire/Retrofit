@@ -1,14 +1,17 @@
 use std::collections::VecDeque;
 
 use super::*;
+use crate::game::bullet::shape::Aligned;
 
 /// An impulse with `id` as its body and in the last lane of its matrix.
 fn impulse(id: i32) -> Impulse {
-    let mut vectors = [Vector([0; 4]); 6];
-    vectors[5].0[3] = id.cast_unsigned();
+    let mut place = [[0.0; 4]; 4];
+    place[3][3] = f32::from_bits(id.cast_unsigned());
     Impulse {
         body: id,
-        vectors,
+        force: Aligned([0.0; 4]),
+        arm: Aligned([0.0; 4]),
+        place,
         flag: 1,
     }
 }
@@ -44,7 +47,7 @@ impl Queue {
             .map(|at| {
                 // SAFETY: a slot in use points at an impulse.
                 let held = unsafe { **self.slot(at) };
-                assert_eq!(held.vectors[5].0[3], held.body.cast_unsigned());
+                assert_eq!(held.place[3][3].to_bits(), held.body.cast_unsigned());
                 held.body
             })
             .collect()
@@ -112,8 +115,8 @@ impl Drop for Physics {
     }
 }
 
-// The game's turn, written from what its code does: clear `held`, move `sent` into it, append copies of `queued`.
-unsafe extern "C" fn game_turn(physics: usize) {
+// The game's turn, modelled on its code: clear `held`, move `sent` into it, append copies of `queued`.
+unsafe extern "C-unwind" fn game_turn(physics: usize) {
     // SAFETY: the test's physics.
     let (sent, held, queued) = unsafe {
         (
@@ -224,7 +227,7 @@ fn check_mode_leaves_the_turn_to_the_game_and_finds_the_same_impulses() {
 
 #[test]
 fn check_mode_counts_a_turn_that_left_other_impulses() {
-    unsafe extern "C" fn forgetful(physics: usize) {
+    unsafe extern "C-unwind" fn forgetful(physics: usize) {
         // SAFETY: the test's physics.
         unsafe {
             game_turn(physics);

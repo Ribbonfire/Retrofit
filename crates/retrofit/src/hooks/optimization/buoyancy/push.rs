@@ -7,7 +7,8 @@ use std::arch::x86_64::{
     _mm_mul_ps, _mm_set_ps, _mm_set1_ps, _mm_shuffle_ps, _mm_storeu_ps, _mm_sub_ps, _mm_xor_ps,
 };
 
-use crate::game::buoyancy::{Matrix, Rotation};
+use crate::game::bullet::shape::Matrix;
+use crate::game::buoyancy::Rotation;
 
 #[cfg(test)]
 mod tests;

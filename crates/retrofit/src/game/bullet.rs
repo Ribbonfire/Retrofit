@@ -23,6 +23,21 @@ pub struct AlignedArray<T> {
     owns_memory: bool,
 }
 
+impl<T> AlignedArray<T> {
+    /// Returns an empty array for the game to append to, with `room`'s buffer as its storage. The vector has to outlive
+    /// it. If the buffer fills up, the game moves the elements to a block of its own, which leaks, and leaves the
+    /// vector's alone.
+    pub fn lent(room: &mut Vec<T>) -> Self {
+        Self {
+            _allocator: 0,
+            size: 0,
+            capacity: i32::try_from(room.capacity()).unwrap_or(i32::MAX),
+            data: room.as_mut_ptr(),
+            owns_memory: false,
+        }
+    }
+}
+
 /// `btVectorX<float>`: one aligned array.
 #[repr(C)]
 pub struct VectorX {
@@ -338,6 +353,7 @@ pub mod islands;
 pub mod mlcp_solver;
 pub mod question;
 pub mod row_solver;
+pub mod shape;
 pub mod sweep;
 #[cfg(test)]
 pub mod test_objects;

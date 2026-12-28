@@ -13,6 +13,8 @@ thread_local! {
     static CALLS: Cell<[usize; 3]> = const { Cell::new([0; 3]) };
     /// The iteration in which the model gets one velocity slightly wrong.
     static OFF_AT: Cell<i32> = const { Cell::new(-1) };
+    /// The solver's body count is one too low between the model's first two iterations.
+    static LOSES_A_BODY: Cell<bool> = const { Cell::new(false) };
 }
 
 fn count(at: usize) {
@@ -82,6 +84,10 @@ unsafe extern "C-unwind" fn model_iteration(
     _: *mut c_void,
 ) -> f32 {
     count(2);
+    if LOSES_A_BODY.get() && turn == 1 {
+        // SAFETY: the test's live solver, here and at the end of the function.
+        unsafe { (*solver).count_bodies(1) };
+    }
     let call = call_of(solver, info, &mut []);
     let mut worst = 0.0f32;
     // `maxss`: a NaN residual keeps the largest so far.
@@ -112,6 +118,9 @@ unsafe extern "C-unwind" fn model_iteration(
         }
         if turn == OFF_AT.get() {
             (*bodies).change[0] += 1.0;
+        }
+        if LOSES_A_BODY.get() && turn == 0 {
+            (*solver).count_bodies(-1);
         }
     }
     worst
@@ -470,6 +479,25 @@ fn a_joint_with_a_solve_of_its_own_stays_the_game_s_unless_it_is_off() {
             (counted.solves.get(), counted.left.get()),
             (solved, 1 - solved)
         );
+    }
+}
+
+#[test]
+fn a_solve_refused_after_the_first_iteration_is_the_game_s_to_its_end() {
+    let arrays = pile(&mut Choices::new(22), 6, 5, 7);
+    let info = SolverInfo::with(60, 0x100, 0.0);
+    let Some(game) = answered(LeverMode::Off, &arrays, &info) else {
+        return;
+    };
+    for mode in [LeverMode::On, LeverMode::Check] {
+        LOSES_A_BODY.set(true);
+        let left = answered(mode, &arrays, &info);
+        LOSES_A_BODY.set(false);
+        let left = left.expect("the processor was there a moment ago");
+        assert_eq!(values(&left.arrays), values(&game.arrays));
+        assert_eq!(left.residual.to_bits(), game.residual.to_bits());
+        let counted = [&left.counters.solves, &left.counters.left].map(|counter| counter.get());
+        assert_eq!(counted, [0, 1]);
     }
 }
 

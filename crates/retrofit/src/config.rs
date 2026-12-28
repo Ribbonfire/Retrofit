@@ -612,9 +612,14 @@ mod tests {
     #[test]
     fn keys_switch_both_ways_with_spaces_comments_crlf_and_a_bom() {
         let loaded = parse(
-            "\u{feff}# comment\r\n; another\r\n\r\n enabled = 0 \r\noptimization = off\r\nOutfit = 0\r\nmaps = no\r\nlua_jit=OFF\r\nmode = verify\r\nhold = measure\r\n\
+            "\u{feff}# comment\r\n; another\r\n\r\n enabled = 0 \r\noptimization = off\r\nOutfit = 0\r\n\
+             maps = no\r\nlua_jit=OFF\r\nmode = verify\r\nhold = measure\r\n\
              manifolds = off\r\ntree_pairs = check\r\nBody = Check\r\nsplit = check\r\nphysics_level = keep\r\n\
-             trigger_contacts = check\r\ntrigger_pairs = off\r\nbody_index = check\r\nimpulse_queue = off\r\ntrigger_walk = check\r\ntrigger_once = off\r\npart_cull = off\r\nbuoyancy = check\r\ntree_insert = off\r\nsensor_keep = check\r\nlift_aim = off\r\nlift_place = check\r\nignored_touch = off\r\ncell_search = check\r\nthruster_ray = off\r\ntexture_mark = check\r\nlight_place = off\r\nweld_aim = check\r\nrow_solve = check\r\nauto_update = no\r\n\
+             trigger_contacts = check\r\ntrigger_pairs = off\r\nbody_index = check\r\nimpulse_queue = off\r\n\
+             trigger_walk = check\r\ntrigger_once = off\r\npart_cull = off\r\nbuoyancy = check\r\n\
+             tree_insert = off\r\nsensor_keep = check\r\nlift_aim = off\r\nlift_place = check\r\n\
+             ignored_touch = off\r\ncell_search = check\r\nthruster_ray = off\r\ntexture_mark = check\r\n\
+             light_place = off\r\nweld_aim = check\r\nrow_solve = check\r\nauto_update = no\r\n\
              update_source = http\r\nperformance_readout = detailed\r\nbackpack_none = off\r\ngender_toggle = no\r\n\
              big_maps = 0\r\neditor_draw_distance = 6000\r\neditor_play = off\r\n\
              community_skins = no\r\nseen_skins = off\r\ntile_builder = 0\r\ntile_play = off\r\n",
@@ -683,141 +688,41 @@ mod tests {
         assert_eq!(parse("hold=off\nhold=on").config.hold, HoldMode::On);
         assert_eq!(parse("hold=on\nhold=off").config.hold, HoldMode::Off);
         assert_eq!(Config::default().hold, HoldMode::On);
-        assert_eq!(parse("split=off\nsplit=on").config.split, LeverMode::On);
-        assert_eq!(parse("split=on\nsplit=off").config.split, LeverMode::Off);
-        assert_eq!(Config::default().split, LeverMode::On);
-        assert_eq!(parse("body=off\nbody=on").config.body, LeverMode::On);
-        assert_eq!(parse("body=on\nbody=off").config.body, LeverMode::Off);
-        assert_eq!(Config::default().body, LeverMode::On);
-        assert_eq!(
-            parse("manifolds=check\nmanifolds=on").config.manifolds,
-            LeverMode::On
+        macro_rules! the_last_line_of_a_lever_counts {
+            ($($lever:ident),+) => {$(
+                let lever = stringify!($lever);
+                for (first, last) in [("on", "check"), ("check", "off"), ("off", "on")] {
+                    let read = parse(&format!("{lever}={first}\n{lever}={last}"));
+                    assert_eq!(read.config.$lever.name(), last, "{lever}");
+                }
+                assert_eq!(Config::default().$lever, LeverMode::On, "{lever}");
+            )+};
+        }
+        the_last_line_of_a_lever_counts!(
+            split,
+            body,
+            manifolds,
+            tree_pairs,
+            trigger_contacts,
+            trigger_pairs,
+            body_index,
+            impulse_queue,
+            trigger_walk,
+            trigger_once,
+            part_cull,
+            buoyancy,
+            tree_insert,
+            sensor_keep,
+            lift_aim,
+            lift_place,
+            ignored_touch,
+            cell_search,
+            thruster_ray,
+            texture_mark,
+            light_place,
+            weld_aim,
+            row_solve
         );
-        assert_eq!(Config::default().manifolds, LeverMode::On);
-        assert_eq!(
-            parse("tree_pairs=on\ntree_pairs=off").config.tree_pairs,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().tree_pairs, LeverMode::On);
-        assert_eq!(
-            parse("trigger_contacts=on\ntrigger_contacts=off")
-                .config
-                .trigger_contacts,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().trigger_contacts, LeverMode::On);
-        assert_eq!(
-            parse("trigger_pairs=off\ntrigger_pairs=check")
-                .config
-                .trigger_pairs,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().trigger_pairs, LeverMode::On);
-        assert_eq!(
-            parse("body_index=off\nbody_index=check").config.body_index,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().body_index, LeverMode::On);
-        assert_eq!(
-            parse("impulse_queue=check\nimpulse_queue=off")
-                .config
-                .impulse_queue,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().impulse_queue, LeverMode::On);
-        assert_eq!(
-            parse("trigger_walk=check\ntrigger_walk=off")
-                .config
-                .trigger_walk,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().trigger_walk, LeverMode::On);
-        assert_eq!(
-            parse("trigger_once=check\ntrigger_once=off")
-                .config
-                .trigger_once,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().trigger_once, LeverMode::On);
-        assert_eq!(
-            parse("part_cull=check\npart_cull=off").config.part_cull,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().part_cull, LeverMode::On);
-        assert_eq!(
-            parse("buoyancy=check\nbuoyancy=off").config.buoyancy,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().buoyancy, LeverMode::On);
-        assert_eq!(
-            parse("tree_insert=off\ntree_insert=check")
-                .config
-                .tree_insert,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().tree_insert, LeverMode::On);
-        assert_eq!(
-            parse("sensor_keep=check\nsensor_keep=off")
-                .config
-                .sensor_keep,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().sensor_keep, LeverMode::On);
-        assert_eq!(
-            parse("lift_aim=off\nlift_aim=check").config.lift_aim,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().lift_aim, LeverMode::On);
-        assert_eq!(
-            parse("lift_place=off\nlift_place=check").config.lift_place,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().lift_place, LeverMode::On);
-        assert_eq!(
-            parse("ignored_touch=check\nignored_touch=off")
-                .config
-                .ignored_touch,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().ignored_touch, LeverMode::On);
-        assert_eq!(
-            parse("cell_search=check\ncell_search=off")
-                .config
-                .cell_search,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().cell_search, LeverMode::On);
-        assert_eq!(
-            parse("thruster_ray=check\nthruster_ray=off")
-                .config
-                .thruster_ray,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().thruster_ray, LeverMode::On);
-        assert_eq!(
-            parse("texture_mark=check\ntexture_mark=off")
-                .config
-                .texture_mark,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().texture_mark, LeverMode::On);
-        assert_eq!(
-            parse("light_place=check\nlight_place=off")
-                .config
-                .light_place,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().light_place, LeverMode::On);
-        assert_eq!(
-            parse("weld_aim=off\nweld_aim=check").config.weld_aim,
-            LeverMode::Check
-        );
-        assert_eq!(Config::default().weld_aim, LeverMode::On);
-        assert_eq!(
-            parse("row_solve=check\nrow_solve=off").config.row_solve,
-            LeverMode::Off
-        );
-        assert_eq!(Config::default().row_solve, LeverMode::On);
         assert_eq!(
             parse("physics_level=auto\nphysics_level=keep")
                 .config
@@ -889,9 +794,16 @@ mod tests {
         let loaded = parse(
             "Enabled=0 ; testing\nLUA_JIT = off # for now\nMODE=Verify ; checking\nHOLD=Measure # a/b\n\
              Manifolds=Check # compare\nTree_Pairs=Off # game\nBODY=Off ; dense\nSPLIT=Off ; whole\n\
-             Physics_Level=KEEP # lag\nTRIGGER_CONTACTS=Check # water\nTrigger_Pairs=CHECK ; parts\nBody_Index=OFF ; scan\nImpulse_Queue=Check # copy\nTRIGGER_WALK=Off ; walk\nTrigger_Once=CHECK ; twice\nPart_Cull=Check # view\nBUOYANCY=Off ; water\nTree_Insert=Check\nSensor_Keep=OFF ; sweep\nLift_Aim=Check\nLift_Place=OFF ; above\nIgnored_Touch=Check\nCell_Search=OFF ; squares\nThruster_Ray=Check\nTexture_Mark=OFF ; models\nLight_Place=Check\nWELD_AIM=Off # tool\nROW_SOLVE=Off ; rows\n\
+             Physics_Level=KEEP # lag\nTRIGGER_CONTACTS=Check # water\nTrigger_Pairs=CHECK ; parts\n\
+             Body_Index=OFF ; scan\nImpulse_Queue=Check # copy\nTRIGGER_WALK=Off ; walk\n\
+             Trigger_Once=CHECK ; twice\nPart_Cull=Check # view\nBUOYANCY=Off ; water\nTree_Insert=Check\n\
+             Sensor_Keep=OFF ; sweep\nLift_Aim=Check\nLift_Place=OFF ; above\nIgnored_Touch=Check\n\
+             Cell_Search=OFF ; squares\nThruster_Ray=Check\nTexture_Mark=OFF ; models\nLight_Place=Check\n\
+             WELD_AIM=Off # tool\nROW_SOLVE=Off ; rows\n\
              Auto_Update=OFF # offline\nUpdate_Source=HTTP ; reserve\nPerformance_Readout=Simple # corner\n\
-             Backpack_None=0 ; vanilla\nGender_Toggle=off # vanilla\nBig_Maps=no ; 32\nEditor_Draw_Distance=6000 # far\nEditor_Play=0 ; none\nCommunity_Skins=0 ; plain\nSeen_Skins=no # none\nTILE_BUILDER=off ; vanilla\nTile_Play=0 # none",
+             Backpack_None=0 ; vanilla\nGender_Toggle=off # vanilla\nBig_Maps=no ; 32\n\
+             Editor_Draw_Distance=6000 # far\nEditor_Play=0 ; none\nCommunity_Skins=0 ; plain\n\
+             Seen_Skins=no # none\nTILE_BUILDER=off ; vanilla\nTile_Play=0 # none",
         );
         assert_eq!(
             loaded.config,

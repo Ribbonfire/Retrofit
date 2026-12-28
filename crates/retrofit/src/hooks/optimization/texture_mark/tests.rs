@@ -172,6 +172,22 @@ fn a_level_ends_with_the_marks_the_game_makes() {
 }
 
 #[test]
+fn every_mark_of_a_level_gets_the_frame_and_the_larger_size() {
+    let marked = [
+        (FRAME, 3.0),
+        (FRAME, 9.0),
+        (FRAME, 4.0),
+        (FRAME, 3.0),
+        (FRAME, 3.0),
+        (FRAME, 5.0),
+    ];
+    let model = model();
+    list(&List::new(), LeverMode::On, game, &model, &[3.0]);
+    assert_eq!(model.says(), marked);
+    assert_eq!(BY_GAME.get(), 0);
+}
+
+#[test]
 fn a_level_marked_at_this_size_or_a_larger_one_is_left_out() {
     let (list_here, model) = (List::new(), model());
     let sizes = [3.0, 2.0, 3.0, 7.0, 6.0];

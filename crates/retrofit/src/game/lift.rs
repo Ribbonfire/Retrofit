@@ -88,10 +88,74 @@ unsafe fn next(mut node: *mut Node) -> *mut Node {
 }
 
 #[cfg(test)]
+pub mod test_sets {
+    use super::*;
+
+    /// A set of the bodies given, in that order, as a balanced tree.
+    pub struct TestSet {
+        _nodes: Vec<Node>,
+        pub bodies: Bodies,
+    }
+
+    impl TestSet {
+        pub fn of(held: &[Body]) -> Self {
+            let count = held.len();
+            let mut nodes: Vec<Node> = (0..=count).map(|_| Node::alone(ptr::null())).collect();
+            let head = nodes.as_mut_ptr();
+            // SAFETY: all of these are nodes of the vector, with the head at 0.
+            unsafe {
+                for (body, number) in held.iter().zip(1..) {
+                    (*head.add(number)).body.object = ptr::from_ref(body).cast_mut();
+                }
+                (*head).is_head = 1;
+                (*head).parent = join(head, 1, count + 1, head);
+                (*head).left = head.add(usize::from(count > 0));
+                (*head).right = head.add(count);
+            }
+            Self {
+                _nodes: nodes,
+                bodies: Bodies { head, count },
+            }
+        }
+    }
+
+    // Links the nodes from `first` up to `end` into a subtree and returns its root.
+    //
+    // # Safety
+    // The range lies within the vector that starts at `head`.
+    unsafe fn join(head: *mut Node, first: usize, end: usize, parent: *mut Node) -> *mut Node {
+        if first == end {
+            return head;
+        }
+        let middle = usize::midpoint(first, end);
+        // SAFETY: the caller's contract.
+        unsafe {
+            let node = head.add(middle);
+            (*node).parent = parent;
+            (*node).left = join(head, first, middle, node);
+            (*node).right = join(head, middle + 1, end, node);
+            node
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::mem::offset_of;
 
+    use super::test_sets::TestSet;
     use super::*;
+
+    #[test]
+    fn every_body_of_a_set_comes_once_and_in_order() {
+        for count in 0..=12 {
+            let held: Vec<Body> = (0..count).map(|_| Body::empty(0)).collect();
+            let set = TestSet::of(&held);
+            // SAFETY: the set is live and nothing changes it.
+            let met: Vec<_> = unsafe { iter(&set.bodies) }.collect();
+            assert_eq!(met, held.iter().map(ptr::from_ref).collect::<Vec<_>>());
+        }
+    }
 
     #[test]
     fn the_layouts_are_the_game_s() {

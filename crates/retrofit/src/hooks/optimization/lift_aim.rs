@@ -21,7 +21,6 @@ use std::ffi::{CStr, c_int};
 use std::fmt;
 use std::mem;
 use std::path::Path;
-use std::ptr;
 use std::sync::OnceLock;
 
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -32,7 +31,7 @@ use crate::game::creation::{Body, Shape, ShapeFlagsFn, Shared};
 use crate::game::image::Image;
 use crate::game::lua::{self, CallerApi, LuaDebug, LuaState};
 use crate::hooks;
-use crate::hooks::optimization::kinds::{Met, fetch};
+use crate::hooks::optimization::kinds::{Met, each_kind};
 use crate::module::Pinned;
 use crate::patch::call;
 use crate::speed_up;
@@ -52,11 +51,7 @@ const LOOP_HASH: u64 = 0x3b81_b4f2_4a0f_443f;
 /// The bit in a shape's flags that keeps it off the lift.
 const NOT_LIFTABLE: u8 = 1 << 4;
 
-/// How far ahead of its turn a shape's record is fetched from memory. The shape itself, which says where the record is, is
-/// fetched twice as far ahead.
-const AHEAD: usize = 16;
-
-/// Finds the body that is a script function's argument, or raises the script's error.
+/// Finds the body passed to a script function, or raises a Lua error.
 type BodyArgumentFn =
     unsafe extern "C-unwind" fn(*mut Shared<Body>, *mut LuaState, c_int, u8) -> *mut Shared<Body>;
 
@@ -271,33 +266,8 @@ impl Short {
     /// `body` is live and its shapes do not change during the call.
     unsafe fn take(&mut self, body: *const Body) -> bool {
         self.shapes.clear();
-        self.met.forget();
-        // SAFETY: the caller's contract: the list's own bounds.
-        let all = unsafe { (*body).shapes() };
-        for (number, shape) in all.iter().enumerate() {
-            if let Some(far) = all.get(number + 2 * AHEAD) {
-                // SAFETY: a shape in the list is live. Only the fields' places are taken here.
-                let (part, body) =
-                    unsafe { (&raw const (*far.object).part, &raw const (*far.object).body) };
-                fetch(part);
-                fetch(body);
-            }
-            if let Some(near) = all.get(number + AHEAD) {
-                // SAFETY: a shape in the list is live.
-                fetch(unsafe { (*near.object).part });
-            }
-            // SAFETY: a shape in the list is live.
-            let (part, holder) = unsafe { ((*shape.object).part, (*shape.object).body.object) };
-            if part.is_null() || !ptr::eq(holder, body) {
-                return false;
-            }
-            // SAFETY: a live shape's record is its own and lives with it.
-            let kind = unsafe { (*part).kind };
-            if self.met.is_new(kind) {
-                self.shapes.push(*shape);
-            }
-        }
-        true
+        // SAFETY: the caller's contract.
+        unsafe { each_kind(body, &mut self.met, |shape| self.shapes.push(*shape)) }
     }
 }
 

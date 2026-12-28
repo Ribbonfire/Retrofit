@@ -54,6 +54,9 @@ use touch::{Anchors, Pair};
 /// Creations with fewer parts go to the game without a lookup in the water's list.
 const MIN_PARTS: i32 = 64;
 
+/// Never a shape's real revision: the game counts them up from 1.
+const OUTDATED: i32 = -1;
+
 /// One processCollision call's arguments.
 #[derive(Clone, Copy)]
 pub(super) struct Call {
@@ -94,8 +97,13 @@ impl Watch {
         }
     }
 
-    fn holds(&self, algorithm: *mut CompoundAlgorithm) -> bool {
-        let noted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+    /// Whether the requested points are ones that on mode would not have computed. Nothing is noted while the lever is
+    /// off, so the old notes are dropped then.
+    fn misses(&self, mode: LeverMode, algorithm: *mut CompoundAlgorithm) -> bool {
+        let mut noted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if mode == LeverMode::Off {
+            *noted = None;
+        }
         noted
             .as_ref()
             .is_some_and(|noted| noted.contains(&(algorithm as usize)))
@@ -105,6 +113,7 @@ impl Watch {
 /// The lever as one call sees it, with everything it uses passed in so tests can use their own.
 pub(super) struct Lever<'a> {
     pub process: ProcessFn,
+    pub manifolds: ManifoldsFn,
     pub water_vtable: usize,
     pub mode: LeverMode,
     pub counters: &'a TriggerOnceCounters,
@@ -132,6 +141,9 @@ impl Lever<'_> {
             Whose::Steps => {
                 self.counters.left_out.bump();
                 if self.mode == LeverMode::On {
+                    // SAFETY: the caller's contract: the algorithm is live, and only this thread uses it during the
+                    // call.
+                    unsafe { (*call.algorithm).revision = OUTDATED };
                     return;
                 }
             }
@@ -148,14 +160,16 @@ impl Lever<'_> {
     // # Safety
     // As for `run`, for a call that is `Whose::Waters`.
     unsafe fn own(&self, call: Call) {
-        // SAFETY: the caller's contract, for all of these. The pair is used while the call lasts.
-        let pair = unsafe {
+        // SAFETY: the caller's contract, for every call here. The pair is not used after this call returns.
+        let (pair, name) = unsafe {
             let [creation, water] = in_order(&call).map(|wrapper| &*wrapper);
-            Pair::of(self.game, call.algorithm, creation, water)
+            let name = (call.algorithm.cast_const(), contact::shape(creation).cast());
+            (Pair::of(self.game, call.algorithm, creation, water), name)
         };
-        let anchor = self.anchors.of(call.algorithm);
+        let anchor = self.anchors.of(name);
         let holds = match (&pair, anchor) {
-            (Some(pair), Some(anchor)) => pair.holds(anchor),
+            (Some(pair), Some(anchor)) if self.mode == LeverMode::On => pair.holds(anchor),
+            (Some(pair), Some(anchor)) => pair.would_hold(anchor),
             _ => false,
         };
         if holds {
@@ -170,8 +184,12 @@ impl Lever<'_> {
         unsafe { self.by_game(call) };
         if !holds {
             let anchor = pair.as_ref().and_then(Pair::deepest);
-            self.anchors.set(call.algorithm, anchor);
-        } else if !pair.is_some_and(|pair| pair.touches()) {
+            self.anchors.set(name, anchor);
+            return;
+        }
+        // SAFETY: as above, and `manifolds` belongs to the compound algorithm's class.
+        let touches = pair.is_some_and(|pair| unsafe { pair.touches(self.manifolds) });
+        if !touches {
             self.counters.lost.bump();
         }
     }
@@ -304,6 +322,7 @@ unsafe extern "C-unwind" fn process_detour(
     let hook = hook();
     let lever = Lever {
         process: hook.process,
+        manifolds: hook.manifolds,
         water_vtable: hook.water_vtable,
         mode: speed_up::lever(hook.mode),
         counters: &stats::TRIGGER_ONCE,
@@ -327,9 +346,10 @@ unsafe extern "C-unwind" fn manifolds_detour(
     algorithm: *mut CompoundAlgorithm,
     manifolds: *mut c_void,
 ) {
-    if WATCH.holds(algorithm) {
+    let hook = hook();
+    if WATCH.misses(speed_up::lever(hook.mode), algorithm) {
         stats::TRIGGER_ONCE.asked.bump();
     }
     // SAFETY: the game's own arguments.
-    unsafe { (hook().manifolds)(algorithm, manifolds) }
+    unsafe { (hook.manifolds)(algorithm, manifolds) }
 }

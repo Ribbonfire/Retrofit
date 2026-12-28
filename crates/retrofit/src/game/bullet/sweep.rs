@@ -6,11 +6,7 @@
 use std::ffi::c_void;
 use std::mem::offset_of;
 
-use super::compound::CollisionShape;
-use crate::game::buoyancy::Matrix;
-
-/// `COMPOUND_SHAPE_PROXYTYPE`, the type of a creation's shape.
-pub const COMPOUND: i32 = 31;
+use super::shape::{CollisionShape, Matrix};
 
 /// `btBroadphaseProxy`, up to its id.
 #[repr(C)]

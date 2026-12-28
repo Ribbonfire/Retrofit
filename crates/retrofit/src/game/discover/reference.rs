@@ -922,10 +922,7 @@ pub(super) static FUNCTIONS: [Function; 289] = [
     },
     Function {
         name: "PenetrationAnyContactResultCallback::addSingleResult",
-        route: Route::RttiSlot {
-            class: ".?AVPenetrationAnyContactResultCallback@@",
-            slot: 2,
-        },
+        route: Route::RttiSlot { class: ".?AVPenetrationAnyContactResultCallback@@", slot: 2 },
         leaf: false,
         ranges: &[(0x0, 0xa9)],
         fields: &[(0x84, 4), (0x92, 4)],
@@ -1015,10 +1012,7 @@ pub(super) static FUNCTIONS: [Function; 289] = [
     },
     Function {
         name: "ThrusterController::vf38",
-        route: Route::RttiSlot {
-            class: ".?AVThrusterController@@",
-            slot: 38,
-        },
+        route: Route::RttiSlot { class: ".?AVThrusterController@@", slot: 38 },
         leaf: false,
         ranges: &[(0x0, 0xd76)],
         fields: &[(0x68, 4), (0xb4, 4), (0xe6, 4), (0xee, 4), (0xfd, 4), (0x123, 4), (0x133, 4), (0x171, 4), (0x181, 4), (0x18c, 4), (0x197, 4), (0x1af, 4), (0x1c2, 4), (0x1e8, 4), (0x216, 4), (0x225, 4), (0x246, 4), (0x255, 4), (0x27c, 4), (0x28b, 4), (0x29a, 4), (0x2a5, 4), (0x2e7, 4), (0x2f7, 4), (0x301, 4), (0x322, 4), (0x33a, 4), (0x352, 4), (0x388, 4), (0x38d, 4), (0x3cf, 4), (0x439, 4), (0x451, 4), (0x47c, 4), (0x4a9, 4), (0x4b6, 4), (0x4c1, 4), (0x4cb, 4), (0x4d6, 4), (0x4e6, 4), (0x4f5, 4), (0x4ff, 4), (0x510, 4), (0x524, 4), (0x565, 4), (0x5c0, 4), (0x5e0, 4), (0x5ef, 4), (0x607, 4), (0x620, 4), (0x6a2, 4), (0x6ad, 4), (0x6b7, 4), (0x6c7, 4), (0x6d6, 4), (0x6ee, 4), (0x707, 4), (0x713, 4), (0x794, 4), (0x79e, 4), (0x7ae, 4), (0x7bd, 4), (0x7f6, 4), (0x7fc, 4), (0x815, 4), (0x82a, 4), (0x873, 4), (0x878, 4), (0x89e, 4), (0x8b1, 4), (0x99e, 4), (0x9f0, 4), (0xa13, 4), (0xaa7, 4), (0xab3, 4), (0xb10, 4), (0xb1d, 4), (0xb28, 4), (0xb32, 4), (0xb3d, 4), (0xb4d, 4), (0xb5c, 4), (0xb74, 4), (0xb7c, 4), (0xb95, 4), (0xbad, 4), (0xbb8, 4), (0xbc1, 4), (0xbd0, 4), (0xbdc, 4), (0xbf3, 4), (0xc06, 4), (0xc41, 4), (0xc4e, 4), (0xc59, 4), (0xc63, 4), (0xc6e, 4), (0xc7e, 4), (0xc8d, 4), (0xca5, 4), (0xcad, 4), (0xcc6, 4), (0xcda, 4), (0xd19, 4)],
@@ -3268,7 +3262,7 @@ pub(super) mod place {
     pub const IMPULSE_PUSH_CALL: Place = Place { function: function::WATER_LOOP, offset: 0x91a, len: 5 };
     pub const FLAGS_LISTENER_READ: Place = Place { function: function::PART_FLAGS, offset: 0x8, len: 7 };
     pub const TREE_INSERT_LEAF_CALL: Place = Place { function: function::TREE_INSERT, offset: 0x78, len: 5 };
-    pub const TREE_INSERT_LEAF: Place = Place { function: function::TREE_INSERT_LEAF, offset: 0, len: 0 };
+    pub const TREE_INSERT_LEAF: Place = Place { function: function::TREE_INSERT_LEAF, offset: 0x0, len: 0 };
     pub const SENSOR_SWEEP_CALL: Place = Place { function: function::SENSOR_LOOK, offset: 0x71e, len: 5 };
     pub const SENSOR_SWEEP: Place = Place { function: function::SENSOR_SWEEP, offset: 0x0, len: 0 };
     pub const SWEEP_STEP: Place = Place { function: function::SWEEP_STEP, offset: 0x0, len: 0 };

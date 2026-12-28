@@ -3,7 +3,7 @@
 use std::ffi::c_int;
 use std::sync::OnceLock;
 
-use super::{PLACE, is_clear};
+use super::{Game, PLACE, TurnFn, is_clear, second, turned};
 
 /// What `MeetFn` returns for boxes that overlap.
 pub const OVERLAP: c_int = 2;
@@ -51,10 +51,32 @@ const ALONG: [(i32, i32); 10] = [
     (6, -9),
 ];
 
-/// Whether the two agree. The function is asked the first time only.
-pub fn holds(meet: MeetFn) -> bool {
+/// Whether the game's functions and the lever's agree. Only the first call runs the comparison.
+pub(super) fn holds(game: &Game) -> bool {
     static HOLDS: OnceLock<bool> = OnceLock::new();
-    *HOLDS.get_or_init(|| agree(meet))
+    *HOLDS.get_or_init(|| turn_alike(game.turn) && agree(game.meet))
+}
+
+/// Rotates one box into every orientation a shape can have in a body.
+pub(super) fn turn_alike(turn: TurnFn) -> bool {
+    const SIDES: [i32; 3] = [3, 5, 7];
+    let along = |axis: usize, step| std::array::from_fn(|at| if at == axis { step } else { 0 });
+    let mut ways = (0..3).flat_map(|axis| [along(axis, 1), along(axis, -1)]);
+    let ways: [[i32; 3]; 6] = std::array::from_fn(|_| ways.next().unwrap_or_default());
+    ways.iter().all(|third| {
+        ways.iter().all(|first| {
+            let second = second(third, first);
+            if second == [0; 3] {
+                // Both sides on one axis, which no shape has.
+                return true;
+            }
+            let mut room = Turned::plain([0; 3]);
+            // SAFETY: discovery matched the function's whole body. It reads the four arrays and writes the result to
+            // `room`.
+            unsafe { turn(&SIDES, &mut room, third, &second, first) };
+            room.sides == turned(&SIDES, third, &second, first)
+        })
+    })
 }
 
 pub(super) fn agree(meet: MeetFn) -> bool {

@@ -110,6 +110,8 @@ struct Scene {
     children: Vec<Child>,
     pairs: Vec<ChildPair>,
     algorithms: Vec<TestAlgorithm>,
+    /// The children whose convex-convex manifold with the water holds a point.
+    kept: Vec<i32>,
     bounds: Bounds,
     threshold: f32,
     creation_flags: i32,
@@ -142,6 +144,7 @@ impl Scene {
             children: Vec::new(),
             pairs: Vec::new(),
             algorithms: Vec::new(),
+            kept: Vec::new(),
             bounds: Bounds {
                 min: [-1.0; 4],
                 max: [1.0; 4],
@@ -185,6 +188,9 @@ impl Scene {
         }
         self.pairs.push(pair);
         self.algorithms.push(algorithm);
+        if pairing == Pairing::Kept {
+            self.kept.push(child);
+        }
     }
 
     // Joins two open nodes, picked by `join`, under a new one until only the root is left.
@@ -332,20 +338,11 @@ fn the_leaf_calls_are_the_games_without_the_kept_parts_in_its_order() {
         let game = scene.by_game();
         let counters = TriggerWalkCounters::new();
         let (ours, walks) = scene.run(LeverMode::On, &counters);
-        let kept = |child: i32| {
-            scene
-                .pairs
-                .iter()
-                .zip(&scene.algorithms)
-                .any(|(pair, algorithm)| {
-                    // SAFETY: the scene's live algorithm.
-                    pair.child == child
-                        && unsafe { holds_point(pair.algorithm, CONVEX_VTABLE) }
-                        && algorithm.points() == 1
-                })
-        };
         if walks == 0 {
-            let rest: Vec<i32> = game.into_iter().filter(|&child| !kept(child)).collect();
+            let rest: Vec<i32> = game
+                .into_iter()
+                .filter(|child| !scene.kept.contains(child))
+                .collect();
             assert_eq!(ours, rest, "case {case}");
             assert_eq!(counters.walks.get(), 1);
             assert_eq!(counters.reached.get(), rest.len() as u64);

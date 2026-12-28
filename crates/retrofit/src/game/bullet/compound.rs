@@ -11,17 +11,7 @@ use super::AlignedArray;
 use super::contact::ObjectWrapper;
 use super::convex::ConvexAlgorithm;
 use super::dbvt::{Bounds, DbvtNode};
-use crate::game::buoyancy::{Matrix, ShapeTable};
-
-/// `btCollisionShape`, up to its type.
-#[repr(C)]
-pub struct CollisionShape {
-    pub table: *const ShapeTable,
-    pub kind: i32,
-}
-
-/// `BOX_SHAPE_PROXYTYPE`, the type of a box.
-pub const BOX: i32 = 0;
+use super::shape::Matrix;
 
 /// `btCompoundShapeChild`: its transform, its shape, and its leaf in the compound's tree.
 #[repr(C)]
@@ -120,7 +110,6 @@ const _: () = {
     // The array's size is at +0x24 and its data at +0x30.
     assert!(offset_of!(CompoundShape, children) == 0x20);
     assert!(offset_of!(CompoundShape, revision) == 0x68);
-    assert!(offset_of!(CollisionShape, kind) == 0x08);
     assert!(size_of::<ChildPair>() == 0x10);
     assert!(offset_of!(ChildPair, algorithm) == 0x08);
     assert!(offset_of!(PairCache, pairs) == 0x08);

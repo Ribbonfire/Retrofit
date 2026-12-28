@@ -22,6 +22,7 @@ use std::sync::OnceLock;
 
 use crate::config::LeverMode;
 use crate::game::build::ThrusterRaySites;
+use crate::game::effect::{ENDED, Effect, GONE};
 use crate::game::image::Image;
 use crate::hooks::InstallError;
 use crate::module::Pinned;
@@ -43,29 +44,9 @@ struct Thruster {
     strike: *const Effect,
 }
 
-/// An effect, as far as it is read here.
-#[repr(C)]
-struct Effect {
-    _before: [u8; 0xe8],
-    /// A byte of flags for each instance.
-    first: *const u8,
-    last: *const u8,
-    _between: [u8; 0x130 - 0xf8],
-    state: u8,
-}
-
-/// The bit of an effect's state with which the game leaves all its instances alone.
-const GONE: u8 = 0x80;
-
-/// The bit of an instance that ended. The game's own writes pass such an instance by.
-const ENDED: u8 = 4;
-
 const _: () = {
     assert!(mem::offset_of!(Thruster, flame) == 0x2e8);
     assert!(mem::offset_of!(Thruster, strike) == 0x2f8);
-    assert!(mem::offset_of!(Effect, first) == 0xe8);
-    assert!(mem::offset_of!(Effect, last) == 0xf0);
-    assert!(mem::offset_of!(Effect, state) == 0x130);
 };
 
 type StepFn = unsafe extern "C-unwind" fn(*const Thruster);

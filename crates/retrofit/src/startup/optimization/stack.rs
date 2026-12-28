@@ -7,6 +7,7 @@ use retrofit_mlcp::Avx2Fma;
 use super::Game;
 use crate::config::{self, LeverMode};
 use crate::game::bullet::islands::ADD_MANIFOLDS_SLOT;
+use crate::game::discover::Missing;
 use crate::game::rtti;
 use crate::hooks::optimization::solve_mlcp::BODY_MIN_ROWS;
 use crate::hooks::optimization::{
@@ -17,882 +18,461 @@ use crate::hooks::optimization::{
 use crate::log;
 use crate::module::Pinned;
 
-// Logs a lever's outcome and returns its mode for the stats line if it went in.
-fn report(
-    lever: &str,
-    installed: Result<LeverMode, String>,
-    on_line: fn(LeverMode) -> String,
-) -> Option<LeverMode> {
-    log::line(&match &installed {
-        Ok(mode) => on_line(*mode),
-        Err(why) => format!("{lever}: off, {why}"),
-    });
-    installed.ok()
+/// A speed-up with its own mode and log line.
+struct Lever {
+    /// The lever's key in `retrofit.ini`. The log writes it with spaces.
+    setting: &'static str,
+    /// The code the lever patches, which a late load cannot do. `None` for a lever that only swaps vtable slots, each
+    /// in one atomic step.
+    patches: Option<&'static str>,
+    /// What the log says the lever does in on mode and in check mode.
+    on: &'static str,
+    check: &'static str,
 }
 
-/// Installs the manifold replacement in the `requested` mode. Returns the mode for the stats line if it went in.
+impl Lever {
+    /// Installs the lever unless its setting is off, and logs the outcome. Returns its mode for the stats line if it
+    /// went in.
+    fn put_in(
+        &self,
+        game: &Game,
+        requested: LeverMode,
+        install: impl FnOnce() -> Result<(), String>,
+    ) -> Option<LeverMode> {
+        let installed = self.installed(game, requested, install);
+        log::line(&self.line(&installed));
+        installed.ok()
+    }
+
+    fn installed(
+        &self,
+        game: &Game,
+        requested: LeverMode,
+        install: impl FnOnce() -> Result<(), String>,
+    ) -> Result<LeverMode, String> {
+        if requested == LeverMode::Off {
+            return Err(format!("{}=off in {}", self.setting, config::FILE_NAME));
+        }
+        if let Some(patches) = self.patches {
+            game.early_for(patches)?;
+        }
+        install().map(|()| requested)
+    }
+
+    fn line(&self, installed: &Result<LeverMode, String>) -> String {
+        let name = self.setting.replace('_', " ");
+        match installed {
+            Ok(LeverMode::Check) => format!("{name}: check; {}", self.check),
+            Ok(_) => format!("{name}: on; {}", self.on),
+            Err(why) => format!("{name}: off, {why}"),
+        }
+    }
+}
+
+/// The places discovery found for a lever, or the reason they are missing.
+fn found<S>(sites: &Result<S, Missing>) -> Result<&S, String> {
+    sites.as_ref().map_err(super::missing_reason)
+}
+
+const MANIFOLDS: Lever = Lever {
+    setting: "manifolds",
+    patches: None,
+    on: "the islands' manifolds are filed in two phases, every append and wake the game's own",
+    check: "the game files the islands' manifolds, and ours files them beside it and is compared",
+};
+
 pub fn manifolds(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "manifolds",
-        install_manifolds(pinned, game, requested),
-        manifolds_on_line,
-    )
+    MANIFOLDS.put_in(game, requested, || {
+        let sites = found(&game.places.manifolds)?;
+        let slot = rtti::slot_rva(sites.island_manager_vtable_rva, ADD_MANIFOLDS_SLOT)
+            .ok_or("the island manager's vtable is at the end of the address space")?;
+        // SAFETY: discovery found the manifold places and the island manager's vtable in the loaded exe, with this slot
+        // holding addManifoldsToIslands. Only the slot is written, in one atomic step that first checks it still holds
+        // the game's function, so a game thread already calling through it gets one function or the other, whole.
+        unsafe { island_manifolds::install(pinned, &game.image, sites, slot, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_manifolds(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("manifolds=off in {}", config::FILE_NAME));
-    }
-    let sites = game
-        .places
-        .manifolds
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    let slot = rtti::slot_rva(sites.island_manager_vtable_rva, ADD_MANIFOLDS_SLOT)
-        .ok_or("the island manager's vtable is at the end of the address space")?;
-    // SAFETY: discovery found the manifold places and the island manager's vtable in the loaded exe, with this slot
-    // holding addManifoldsToIslands. Only the slot is written, in one atomic step that first checks it still holds the
-    // game's function, so a game thread already calling through it gets one function or the other, whole.
-    unsafe { island_manifolds::install(pinned, &game.image, sites, slot, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TREE_PAIRS: Lever = Lever {
+    setting: "tree_pairs",
+    patches: Some("the game's calls"),
+    on: "two compounds' touching children are found with each pair tested when pushed, the leaf calls the game's \
+         own in its order",
+    check: "the game's traversal finds the touching children of two compounds, and ours finds them beside it and is \
+         compared",
+};
 
-/// Installs the tree-pair replacement in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn tree_pairs(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "tree pairs",
-        install_tree_pairs(pinned, game, requested),
-        tree_pairs_on_line,
-    )
+    TREE_PAIRS.put_in(game, requested, || {
+        let sites = found(&game.places.tree_pairs)?;
+        // SAFETY: discovery found the tree-pair places in the loaded exe and the load is early, so no game thread runs
+        // either call yet.
+        unsafe { tree_pairs::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_tree_pairs(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("tree_pairs=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .tree_pairs
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery found the tree-pair places in the loaded exe and the load is early, so no game thread runs
-    // either call yet.
-    unsafe { tree_pairs::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TRIGGER_CONTACTS: Lever = Lever {
+    setting: "trigger_contacts",
+    patches: Some("the game's call of its physics init"),
+    on: "the contact points of a body and a water or area trigger skip the game's material lookup, whose \
+         friction and restitution only the solver reads, and their pairs never reach it",
+    check: "the game's material lookup runs on every contact point it is called for, and one of a body and a water \
+         or area trigger is compared before and after it",
+};
 
-fn tree_pairs_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "tree pairs: check; the game's traversal finds the touching children of two compounds, \
-                             and ours finds them beside it and is compared"
-            .to_owned(),
-        _ => "tree pairs: on; two compounds' touching children are found with each pair tested when pushed, the leaf \
-              calls the game's own in its order"
-            .to_owned(),
-    }
-}
-
-/// Installs the trigger-contact lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn trigger_contacts(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "trigger contacts",
-        install_trigger_contacts(pinned, game, requested),
-        trigger_contacts_on_line,
-    )
+    TRIGGER_CONTACTS.put_in(game, requested, || {
+        let sites = found(&game.places.trigger_contacts)?;
+        // SAFETY: discovery found the trigger-contact places in the loaded exe and the load is early, so no game thread
+        // runs the physics init's call yet.
+        unsafe { trigger_contacts::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_trigger_contacts(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("trigger_contacts=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's call of its physics init")?;
-    let sites = game
-        .places
-        .trigger_contacts
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery found the trigger-contact places in the loaded exe and the load is early, so no game thread
-    // runs the physics init's call yet.
-    unsafe { trigger_contacts::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TRIGGER_PAIRS: Lever = Lever {
+    setting: "trigger_pairs",
+    patches: None,
+    on: "a creation's part against the water keeps the point its manifold holds after the tick's refresh instead \
+         of being tested again, and is tested once the point is gone",
+    check: "the game's narrowphase runs on every part of a creation against the water, and where the part's point \
+         would be kept, whether the game left one is counted",
+};
 
-fn trigger_contacts_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "trigger contacts: check; the game's material lookup runs on every contact point it is \
-                             called for, and one of a body and a water or area trigger is compared before and after it"
-            .to_owned(),
-        _ => "trigger contacts: on; the contact points of a body and a water or area trigger skip the game's material \
-              lookup, whose friction and restitution only the solver reads, and their pairs never reach it"
-            .to_owned(),
-    }
-}
-
-/// Installs the trigger-pair lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn trigger_pairs(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "trigger pairs",
-        install_trigger_pairs(pinned, game, requested),
-        trigger_pairs_on_line,
-    )
+    TRIGGER_PAIRS.put_in(game, requested, || {
+        let sites = found(&game.places.trigger_pairs)?;
+        // SAFETY: discovery found processCollision, the one vtable slot holding it, the water trigger's vtable, and the
+        // contact-processed callback that reads the same user pointer the lever reads. Only that slot is written, in
+        // one atomic step that first checks it still holds the game's function, so a game thread already calling
+        // through it gets one function or the other, whole.
+        unsafe { trigger_pairs::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_trigger_pairs(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("trigger_pairs=off in {}", config::FILE_NAME));
-    }
-    let sites = game
-        .places
-        .trigger_pairs
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery found processCollision, the one vtable slot holding it, the water trigger's vtable, and the
-    // contact-processed callback that reads the same user pointer the lever reads. Only that slot is written, in one
-    // atomic step that first checks it still holds the game's function, so a game thread already calling through it
-    // gets one function or the other, whole.
-    unsafe { trigger_pairs::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const BODY_INDEX: Lever = Lever {
+    setting: "body_index",
+    patches: Some("the lookup's code"),
+    on: "the game's body lookup by id is answered from a map of ids on each thread instead of a scan of every \
+         body",
+    check: "the game's scan answers every body lookup by id, and where the map of ids would have answered with \
+         another entry is counted",
+};
 
-/// Installs the body index in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn body_index(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "body index",
-        install_body_index(pinned, game, requested),
-        body_index_on_line,
-    )
+    BODY_INDEX.put_in(game, requested, || {
+        let sites = found(&game.places.body_index)?;
+        // SAFETY: discovery matched the lookup's whole body against the reference build and read its first 16 bytes.
+        // The lookup runs only inside a world, and on an early load none is running, so no thread executes it while its
+        // entry is rewritten.
+        unsafe { body_index::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_body_index(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("body_index=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the lookup's code")?;
-    let sites = game
-        .places
-        .body_index
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the lookup's whole body against the reference build and read its first 16 bytes. The
-    // lookup runs only inside a world, and on an early load none is running, so no thread executes it while its entry
-    // is rewritten.
-    unsafe { body_index::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const IMPULSE_QUEUE: Lever = Lever {
+    setting: "impulse_queue",
+    patches: Some("the game's call of the turn"),
+    on: "the impulses queued for the next tick are passed on whole instead of copied one by one",
+    check: "the game copies the impulses queued for the next tick, and Retrofit's are compared with them",
+};
 
-/// Installs the impulse-queue lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn impulse_queue(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "impulse queue",
-        install_impulse_queue(pinned, game, requested),
-        impulse_queue_on_line,
-    )
+    IMPULSE_QUEUE.put_in(game, requested, || {
+        let sites = found(&game.places.impulse_queue)?;
+        // SAFETY: discovery matched the turn, its caller and the deque code under it against the reference build. The
+        // call runs only while a world updates, and on an early load none does.
+        unsafe { impulse_queue::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_impulse_queue(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("impulse_queue=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's call of the turn")?;
-    let sites = game
-        .places
-        .impulse_queue
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the turn, its caller and the deque code under it against the reference build. The call
-    // runs only while a world updates, and on an early load none does.
-    unsafe { impulse_queue::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TRIGGER_WALK: Lever = Lever {
+    setting: "trigger_walk",
+    patches: Some("the game's calls"),
+    on: "parts of a creation that keep their point with the water are left out of the walk over its parts",
+    check: "the game walks every part of a creation against the water, and the parts it reaches are compared with \
+         Retrofit's",
+};
 
-fn impulse_queue_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "impulse queue: check; the game copies the impulses queued for the next tick, and ours are \
-                             compared with them"
-            .to_owned(),
-        _ => "impulse queue: on; the impulses queued for the next tick are handed over whole instead of copied one by \
-              one"
-            .to_owned(),
-    }
-}
-
-/// Installs the trigger-walk lever in the `requested` mode. `trigger_pairs` is the mode that lever went in with: the
-/// walk may leave out only parts it would answer. Returns the mode for the stats line if it went in.
+/// The walk may only skip parts that `trigger_pairs` would answer, so it takes the mode that lever was installed with.
 pub fn trigger_walk(
     pinned: &Pinned,
     game: &Game,
     requested: LeverMode,
     trigger_pairs: Option<LeverMode>,
 ) -> Option<LeverMode> {
-    report(
-        "trigger walk",
-        install_trigger_walk(pinned, game, requested, trigger_pairs),
-        trigger_walk_on_line,
-    )
+    TRIGGER_WALK.put_in(game, requested, || {
+        needs_kept_points(trigger_pairs)?;
+        let sites = found(&game.places.trigger_walk)?;
+        // SAFETY: discovery matched the walk, its leaf function, the algorithm that calls them and the code that links
+        // a compound's tree against the reference build. The load is early, so no game thread runs either call yet.
+        unsafe { trigger_walk::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_trigger_walk(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-    trigger_pairs: Option<LeverMode>,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("trigger_walk=off in {}", config::FILE_NAME));
-    }
-    if trigger_pairs != Some(LeverMode::On) {
-        return Err("it needs trigger_pairs=on".to_owned());
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .trigger_walk
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the walk, its leaf function, the algorithm that calls them and the code that links a
-    // compound's tree against the reference build. The load is early, so no game thread runs either call yet.
-    unsafe { trigger_walk::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
-
-fn trigger_walk_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "trigger walk: check; the game walks every part of a creation against the water, and the \
-                             parts it reaches are compared with the ones ours would take"
-            .to_owned(),
-        _ => "trigger walk: on; a creation's parts that keep their point with the water are left out of the walk over \
-              its parts"
-            .to_owned(),
+fn needs_kept_points(trigger_pairs: Option<LeverMode>) -> Result<(), String> {
+    if trigger_pairs == Some(LeverMode::On) {
+        Ok(())
+    } else {
+        Err("it needs trigger_pairs=on".to_owned())
     }
 }
 
-/// Installs the trigger-once lever in the `requested` mode. Returns the mode for the stats line if it went in.
+const TRIGGER_ONCE: Lever = Lever {
+    setting: "trigger_once",
+    patches: None,
+    on: "a big creation is tested against the water once a tick, and not at all while one of its parts is well \
+         under water",
+    check: "the game tests a creation against the water twice a tick as before; reads of the first result are counted, \
+         and so are creations that should have touched the water and did not",
+};
+
 pub fn trigger_once(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "trigger once",
-        install_trigger_once(pinned, game, requested),
-        trigger_once_on_line,
-    )
+    TRIGGER_ONCE.put_in(game, requested, || {
+        let sites = found(&game.places.trigger_once)?;
+        // SAFETY: discovery matched the algorithm's two functions and the game's read of a trigger's list against the
+        // reference build, and read the slots from the vtable that holds them. Only the slots are written, each in one
+        // atomic step that first checks it still holds the game's function, so a game thread already calling through
+        // one gets one function or the other, whole.
+        unsafe { trigger_once::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_trigger_once(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("trigger_once=off in {}", config::FILE_NAME));
-    }
-    let sites = game
-        .places
-        .trigger_once
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the algorithm's two functions and the look at a trigger's list against the reference
-    // build, and read the slots from the vtable that holds them.
-    unsafe { trigger_once::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const PART_CULL: Lever = Lever {
+    setting: "part_cull",
+    patches: Some("the game's address loads"),
+    on: "a creation's parts are tested against each view four at a time",
+    check: "the game tests a creation's parts against each view, and its lists are compared with Retrofit's",
+};
 
-fn trigger_once_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "trigger once: check; the game works a creation out against the water twice a tick as \
-                             before; whoever asks for the points of the physics step's turn is counted, and so is a \
-                             creation that was sure to touch and does not"
-            .to_owned(),
-        _ => "trigger once: on; a big creation is worked out against the water once a tick, for the water's own list, \
-              and not at all while one of its parts is surely in the water"
-            .to_owned(),
-    }
-}
-
-/// Installs the part-cull lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn part_cull(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "part cull",
-        install_part_cull(pinned, game, requested),
-        part_cull_on_line,
-    )
+    PART_CULL.put_in(game, requested, || {
+        let sites = found(&game.places.part_cull)?;
+        // SAFETY: discovery matched the function that makes the tasks, both tasks' functions and the ones they jump to
+        // against the reference build. The load is early, so no game thread makes a task yet.
+        unsafe { part_cull::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_part_cull(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("part_cull=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's address loads")?;
-    let sites = game
-        .places
-        .part_cull
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the function that makes the tasks, both tasks' functions and the ones they jump to
-    // against the reference build. The load is early, so no game thread makes a task yet.
-    unsafe { part_cull::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const BUOYANCY: Lever = Lever {
+    setting: "buoyancy",
+    patches: Some("the game's calls"),
+    on: "the water's push on the parts of a creation is computed in one loop with the game's arithmetic",
+    check: "the game computes the water's push on every part, and each push is compared with Retrofit's",
+};
 
-fn part_cull_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => {
-            "part cull: check; the game tests a creation's parts against what a view sees, and the \
-                             parts it lists are compared with ours"
-                .to_owned()
-        }
-        _ => "part cull: on; a creation's parts are tested against what a view sees four at a time"
-            .to_owned(),
-    }
-}
-
-/// Installs the buoyancy lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn buoyancy(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "buoyancy",
-        install_buoyancy(pinned, game, requested),
-        buoyancy_on_line,
-    )
+    BUOYANCY.put_in(game, requested, || {
+        let sites = found(&game.places.buoyancy)?;
+        // SAFETY: discovery matched the loop, its caller and the functions it calls against the reference build. The
+        // load is early, so no world is running the loop.
+        unsafe { buoyancy::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_buoyancy(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("buoyancy=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .buoyancy
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the loop, its caller and the functions it calls against the reference build. The load is
-    // early, so no world runs and nothing goes through the loop.
-    unsafe { buoyancy::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TREE_INSERT: Lever = Lever {
+    setting: "tree_insert",
+    patches: Some("the tree's insert"),
+    on: "the search for a new part's place in a creation's tree no longer waits for memory on every level",
+    check: "the game searches for each new part's place in the tree, and the result is compared with Retrofit's",
+};
 
-fn buoyancy_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "buoyancy: check; the game works out the water's push on every part as before, and each \
-                             push is compared with ours"
-            .to_owned(),
-        _ => "buoyancy: on; the water's push on the parts of a creation is worked out in one go, with the game's sums"
-            .to_owned(),
-    }
-}
-
-/// Installs the tree-insert lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn tree_insert(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "tree insert",
-        install_tree_insert(pinned, game, requested),
-        tree_insert_on_line,
-    )
+    TREE_INSERT.put_in(game, requested, || {
+        let sites = found(&game.places.tree_insert)?;
+        // SAFETY: discovery matched insertleaf and the insert that calls it against the reference build. The load is
+        // early, so no world runs and nothing is inserted into a tree.
+        unsafe { tree_insert::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_tree_insert(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("tree_insert=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the tree's insert")?;
-    let sites = game
-        .places
-        .tree_insert
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched insertleaf and the insert that calls it against the reference build. The load is early,
-    // so no world runs and nothing is put into a tree.
-    unsafe { tree_insert::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const SENSOR_KEEP: Lever = Lever {
+    setting: "sensor_keep",
+    patches: Some("the sensors' look"),
+    on: "a sensor with nothing changed near it repeats its last result",
+    check: "the game computes every sensor, and those with nothing changed near them are compared with their last \
+         result",
+};
 
-fn tree_insert_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "tree insert: check; the game walks down a tree for each new part as before, and where it \
-                             stops is compared with ours"
-            .to_owned(),
-        _ => "tree insert: on; the walk down a tree for each new part of a creation no longer waits at every level"
-            .to_owned(),
-    }
-}
-
-/// Installs the sensor-keep lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn sensor_keep(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "sensor keep",
-        install_sensor_keep(pinned, game, requested),
-        sensor_keep_on_line,
-    )
+    SENSOR_KEEP.put_in(game, requested, || {
+        let sites = found(&game.places.sensor_keep)?;
+        // SAFETY: discovery matched the sensor's step and the sweep it calls against the reference build. The load is
+        // early, so no world runs and no sensor sweeps.
+        unsafe { sensor_keep::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_sensor_keep(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("sensor_keep=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the sensors' look")?;
-    let sites = game
-        .places
-        .sensor_keep
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the sensor's look and the sweep it calls against the reference build. The load is early,
-    // so no world runs and no sensor looks.
-    unsafe { sensor_keep::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const LIFT_AIM: Lever = Lever {
+    setting: "lift_aim",
+    patches: Some("the scripts' list of parts"),
+    on: "the lift's script checks one part of each kind instead of every part",
+    check: "the lift's script checks every part, and the result is compared with that of one part of each kind",
+};
 
-fn sensor_keep_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "sensor keep: check; the game works out each sensor's look as before, and the ones with \
-                             nothing changed near them are compared with the look before"
-            .to_owned(),
-        _ => "sensor keep: on; a sensor with nothing changed near it is not worked out anew each tick".to_owned(),
-    }
-}
-
-/// Installs the lift-aim lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn lift_aim(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "lift aim",
-        install_lift_aim(pinned, game, requested),
-        lift_aim_on_line,
-    )
+    LIFT_AIM.put_in(game, requested, || {
+        let sites = found(&game.places.lift_aim)?;
+        // The exe is in a folder of its own next to `Data`.
+        let exe = std::env::current_exe().map_err(|error| format!("the exe's path: {error}"))?;
+        let folder = exe
+            .ancestors()
+            .nth(2)
+            .ok_or("the exe is in no folder of the game's")?;
+        // SAFETY: discovery matched the script function and the ones it calls against the reference build. The load is
+        // early, so no script runs.
+        unsafe { lift_aim::install(pinned, &game.image, sites, folder, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_lift_aim(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("lift_aim=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the scripts' list of parts")?;
-    let sites = game
-        .places
-        .lift_aim
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // The exe lies in a folder of its own beside `Data`.
-    let exe = std::env::current_exe().map_err(|error| format!("the exe's path: {error}"))?;
-    let folder = exe
-        .ancestors()
-        .nth(2)
-        .ok_or("the exe is in no folder of the game's")?;
-    // SAFETY: discovery matched the script function and the ones it calls against the reference build. The load is early,
-    // so no script runs.
-    unsafe { lift_aim::install(pinned, &game.image, sites, folder, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const LIFT_PLACE: Lever = Lever {
+    setting: "lift_place",
+    patches: Some("the lift's place"),
+    on: "the part found on the lift last time is tried first",
+    check: "the game searches for a part on the lift every time, and its answer is compared with Retrofit's",
+};
 
-fn lift_aim_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "lift aim: check; the lift's script goes through every part as before, and the answer of one \
-                             part of each kind is compared with that of all"
-            .to_owned(),
-        _ => "lift aim: on; the lift's script asks one part of each kind whether it can be lifted, not every part"
-            .to_owned(),
-    }
-}
-
-/// Installs the lift-place lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn lift_place(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "lift place",
-        install_lift_place(pinned, game, requested),
-        lift_place_on_line,
-    )
+    LIFT_PLACE.put_in(game, requested, || {
+        let sites = found(&game.places.lift_place)?;
+        // SAFETY: discovery matched the functions and the calls between them against the reference build. The load is
+        // early, so no world runs.
+        unsafe { lift_place::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_lift_place(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("lift_place=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the lift's place")?;
-    let sites = game
-        .places
-        .lift_place
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the calls between them against the reference build. The load is early,
-    // so no world runs.
-    unsafe { lift_place::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const IGNORED_TOUCH: Lever = Lever {
+    setting: "ignored_touch",
+    patches: Some("the game's calls"),
+    on: "contacts with objects the game's test ignores are not computed",
+    check: "contacts with ignored objects are computed, and answers they change are counted",
+};
 
-fn lift_place_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "lift place: check; the game looks for a part on the lift each time, and its answer is compared with ours"
-            .to_owned(),
-        _ => "lift place: on; whether the lift still holds a creation is seen from the part that lay on it before"
-            .to_owned(),
-    }
-}
-
-/// Installs the ignored-touch lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn ignored_touch(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "ignored touch",
-        install_ignored_touch(pinned, game, requested),
-        ignored_touch_on_line,
-    )
+    IGNORED_TOUCH.put_in(game, requested, || {
+        let sites = found(&game.places.ignored_touch)?;
+        // SAFETY: discovery matched the functions and the call between them against the reference build. The load is
+        // early, so no game thread runs the call yet.
+        unsafe { ignored_touch::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_ignored_touch(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("ignored_touch=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .ignored_touch
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { ignored_touch::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const CELL_SEARCH: Lever = Lever {
+    setting: "cell_search",
+    patches: Some("the game's calls"),
+    on: "the search for a part in its ground square's list compares four entries at once",
+    check: "the game searches too, and the two answers are compared",
+};
 
-fn ignored_touch_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "ignored touch: check; the game works out what it leaves out, and whether that changes the answer is counted"
-            .to_owned(),
-        _ => "ignored touch: on; how something touches a thing the game leaves out is not worked out"
-            .to_owned(),
-    }
-}
-
-/// Installs the cell-search lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn cell_search(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "cell search",
-        install_cell_search(pinned, game, requested),
-        cell_search_on_line,
-    )
+    CELL_SEARCH.put_in(game, requested, || {
+        let sites = found(&game.places.cell_search)?;
+        // SAFETY: discovery matched the functions and the call between them against the reference build. The load is
+        // early, so no game thread runs the call yet.
+        unsafe { cell_search::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_cell_search(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("cell_search=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .cell_search
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { cell_search::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const THRUSTER_RAY: Lever = Lever {
+    setting: "thruster_ray",
+    patches: Some("the game's calls"),
+    on: "a thruster with no flame and no effect to show casts no ray",
+    check: "every ray is cast, and skipped ones whose effect did show are counted",
+};
 
-fn cell_search_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => {
-            "cell search: check; the game searches too, and the two answers are compared".to_owned()
-        }
-        _ => "cell search: on; a part is looked for four at a time among those of its square"
-            .to_owned(),
-    }
-}
-
-/// Installs the thruster-ray lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn thruster_ray(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "thruster ray",
-        install_thruster_ray(pinned, game, requested),
-        thruster_ray_on_line,
-    )
+    THRUSTER_RAY.put_in(game, requested, || {
+        let sites = found(&game.places.thruster_ray)?;
+        // SAFETY: discovery matched the step, the ray it casts and their call against the reference build. The load is
+        // early, so no world runs and no thruster steps.
+        unsafe { thruster_ray::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_thruster_ray(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("thruster_ray=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .thruster_ray
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { thruster_ray::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const TEXTURE_MARK: Lever = Lever {
+    setting: "texture_mark",
+    patches: Some("the game's calls"),
+    on: "a model's meshes and textures are marked as in use once per view",
+    check: "the game marks them for every part, and the marks are compared with what Retrofit expects",
+};
 
-fn thruster_ray_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => {
-            "thruster ray: check; each ray is sent, and a needless one that shows is counted"
-                .to_owned()
-        }
-        _ => "thruster ray: on; a thruster that shows nothing sends no ray along its flame"
-            .to_owned(),
-    }
-}
-
-/// Installs the texture-mark lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn texture_mark(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "texture mark",
-        install_texture_mark(pinned, game, requested),
-        texture_mark_on_line,
-    )
+    TEXTURE_MARK.put_in(game, requested, || {
+        let sites = found(&game.places.texture_mark)?;
+        // SAFETY: discovery matched the functions and the calls between them against the reference build. The load is
+        // early, so nothing is drawn yet.
+        unsafe { texture_mark::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_texture_mark(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("texture_mark=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .texture_mark
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { texture_mark::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const LIGHT_PLACE: Lever = Lever {
+    setting: "light_place",
+    patches: Some("the game's calls"),
+    on: "lamps that have not moved are skipped",
+    check: "the game computes every lamp, and the result is compared with the stored one",
+};
 
-fn texture_mark_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "texture mark: check; the game marks every model, and what the lever takes it to say is compared"
-            .to_owned(),
-        _ => "texture mark: on; a model is marked as used once for all its parts in sight"
-            .to_owned(),
-    }
-}
-
-/// Installs the light-place lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn light_place(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "light place",
-        install_light_place(pinned, game, requested),
-        light_place_on_line,
-    )
+    LIGHT_PLACE.put_in(game, requested, || {
+        let sites = found(&game.places.light_place)?;
+        // SAFETY: discovery matched the walk, its two calls and the lamps' step against the reference build. The load
+        // is early, so no world runs.
+        unsafe { light_place::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_light_place(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("light_place=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .light_place
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { light_place::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const WELD_AIM: Lever = Lever {
+    setting: "weld_aim",
+    patches: Some("the game's calls"),
+    on: "the weld tool checks one part of each kind instead of every part",
+    check: "the weld tool checks every part, and the result is compared with that of one part of each kind",
+};
 
-fn light_place_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => {
-            "light place: check; the game works out every lamp, and the place kept is compared"
-                .to_owned()
-        }
-        _ => "light place: on; a lamp whose light is where it belongs is left out".to_owned(),
-    }
-}
-
-/// Installs the weld-aim lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn weld_aim(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "weld aim",
-        install_weld_aim(pinned, game, requested),
-        weld_aim_on_line,
-    )
+    WELD_AIM.put_in(game, requested, || {
+        let sites = found(&game.places.weld_aim)?;
+        // SAFETY: discovery matched the functions and the call between them against the reference build. The load is
+        // early, so no game thread runs the call yet.
+        unsafe { weld_aim::install(pinned, &game.image, sites, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
-fn install_weld_aim(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("weld_aim=off in {}", config::FILE_NAME));
-    }
-    game.early_for("the game's calls")?;
-    let sites = game
-        .places
-        .weld_aim
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the functions and the call between them against the reference build. The load is early, so
-    // no game thread runs the call yet.
-    unsafe { weld_aim::install(pinned, &game.image, sites, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
+const ROW_SOLVE: Lever = Lever {
+    setting: "row_solve",
+    patches: None,
+    on: "where joints and contacts are solved row by row, rows that change nothing are not written back",
+    check: "the game solves joints and contacts row by row, and its result is compared with Retrofit's",
+};
 
-fn weld_aim_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "weld aim: check; the weld tool asks every part, and what one of each kind says is compared"
-            .to_owned(),
-        _ => "weld aim: on; the weld tool asks one part of each kind whether it can be welded"
-            .to_owned(),
-    }
-}
-
-/// Installs the row-solve lever in the `requested` mode. Returns the mode for the stats line if it went in.
 pub fn row_solve(pinned: &Pinned, game: &Game, requested: LeverMode) -> Option<LeverMode> {
-    report(
-        "row solve",
-        install_row_solve(pinned, game, requested),
-        row_solve_on_line,
-    )
-}
-
-fn install_row_solve(
-    pinned: &Pinned,
-    game: &Game,
-    requested: LeverMode,
-) -> Result<LeverMode, String> {
-    if requested == LeverMode::Off {
-        return Err(format!("row_solve=off in {}", config::FILE_NAME));
-    }
-    let cpu = Avx2Fma::detect().ok_or("this CPU lacks AVX2 or FMA")?;
-    let sites = game
-        .places
-        .row_solve
-        .as_ref()
-        .map_err(super::missing_reason)?;
-    // SAFETY: discovery matched the solver's setup, its iterations and its row functions against the reference build,
-    // and read the slot from the vtable that holds them.
-    unsafe { row_solve::install(pinned, &game.image, sites, cpu, requested) }
-        .map_err(|error| error.to_string())?;
-    Ok(requested)
-}
-
-fn row_solve_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "row solve: check; the game solves joints and contacts row by row as before, and what it \
-                             ends with is compared with ours"
-            .to_owned(),
-        _ => "row solve: on; where joints and contacts are solved row by row, a row that changes nothing writes nothing"
-            .to_owned(),
-    }
-}
-
-fn body_index_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "body index: check; the game's scan answers every body lookup by id, and where the map of \
-                             ids would have answered with another entry is counted"
-            .to_owned(),
-        _ => "body index: on; the game's body lookup by id is answered from a map of ids on each thread instead of a \
-              scan of every body"
-            .to_owned(),
-    }
-}
-
-fn trigger_pairs_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "trigger pairs: check; the game's narrowphase runs on every part of a creation against the \
-                             water, and where the part's point would be kept, whether the game left one is counted"
-            .to_owned(),
-        _ => "trigger pairs: on; a creation's part against the water keeps the point its manifold holds after the \
-              tick's refresh instead of being tested again, and is tested once the point is gone"
-            .to_owned(),
-    }
-}
-
-fn manifolds_on_line(mode: LeverMode) -> String {
-    match mode {
-        LeverMode::Check => "manifolds: check; the game files the islands' manifolds, and ours files them beside it \
-                             and is compared"
-            .to_owned(),
-        _ => "manifolds: on; the islands' manifolds are filed in two phases, every append and wake the game's own"
-            .to_owned(),
-    }
+    ROW_SOLVE.put_in(game, requested, || {
+        let cpu = Avx2Fma::detect().ok_or("this CPU lacks AVX2 or FMA")?;
+        let sites = found(&game.places.row_solve)?;
+        // SAFETY: discovery matched the solver's setup, its iterations and its row functions against the reference
+        // build, and read the slot from the vtable that holds them. Only that slot is written, in one atomic step that
+        // first checks it still holds the game's function, so a game thread already calling through it gets one
+        // function or the other, whole.
+        unsafe { row_solve::install(pinned, &game.image, sites, cpu, requested) }
+            .map_err(|error| error.to_string())
+    })
 }
 
 /// Logs the body-space solve's state and returns its mode for the stats line. Like the split, it runs only on full
@@ -948,6 +528,8 @@ fn split_line(requested: LeverMode, j_path: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::Part;
+    use crate::late_load::LoadTime;
     use crate::startup::test_game;
 
     #[test]
@@ -1001,340 +583,130 @@ mod tests {
         assert!(split_line(LeverMode::Check, true).starts_with("split: check; "));
     }
 
+    type PutIn = fn(&Pinned, &Game, LeverMode) -> Option<LeverMode>;
+
+    const LEVERS: [(&Lever, PutIn); 21] = [
+        (&MANIFOLDS, manifolds),
+        (&TREE_PAIRS, tree_pairs),
+        (&TRIGGER_CONTACTS, trigger_contacts),
+        (&TRIGGER_PAIRS, trigger_pairs),
+        (&BODY_INDEX, body_index),
+        (&IMPULSE_QUEUE, impulse_queue),
+        (&TRIGGER_WALK, |pinned, game, mode| {
+            trigger_walk(pinned, game, mode, Some(LeverMode::On))
+        }),
+        (&TRIGGER_ONCE, trigger_once),
+        (&PART_CULL, part_cull),
+        (&BUOYANCY, buoyancy),
+        (&TREE_INSERT, tree_insert),
+        (&SENSOR_KEEP, sensor_keep),
+        (&LIFT_AIM, lift_aim),
+        (&LIFT_PLACE, lift_place),
+        (&IGNORED_TOUCH, ignored_touch),
+        (&CELL_SEARCH, cell_search),
+        (&THRUSTER_RAY, thruster_ray),
+        (&TEXTURE_MARK, texture_mark),
+        (&LIGHT_PLACE, light_place),
+        (&WELD_AIM, weld_aim),
+        (&ROW_SOLVE, row_solve),
+    ];
+
     #[test]
-    fn manifolds_asked_off_install_nothing_and_say_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
+    fn each_speed_up_with_a_mode_is_one_of_these_levers_or_says_its_line_elsewhere() {
+        let mut ours: Vec<&str> = LEVERS.iter().map(|(lever, _)| lever.setting).collect();
+        // The solver's two levers, the solver itself, the motor hold, LuaJIT and the physics level.
+        ours.extend(["body", "split", "mode", "hold", "lua_jit", "physics_level"]);
+        ours.sort_unstable();
+        let mut settings = Part::Optimization.settings().to_vec();
+        settings.sort_unstable();
+        assert_eq!(ours, settings);
+    }
+
+    #[test]
+    fn a_lever_s_line_says_its_mode_and_what_that_does() {
         assert_eq!(
-            install_manifolds(&pinned, &test_game(), LeverMode::Off),
-            Err("manifolds=off in retrofit.ini".to_owned())
+            TREE_INSERT.line(&Ok(LeverMode::On)),
+            "tree insert: on; the search for a new part's place in a creation's tree no longer waits for memory on \
+             every level"
         );
-    }
-
-    #[test]
-    fn a_lever_discovery_left_out_installs_nothing_and_says_what_it_lacks() {
-        // The test binary is not the game, so discovery finds none of the levers' functions in it.
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        let game = test_game();
-        let missing = game.places.manifolds.as_ref().expect_err("no game here");
         assert_eq!(
-            install_manifolds(&pinned, &game, LeverMode::On),
-            Err(missing.to_string())
+            TREE_INSERT.line(&Err("why".to_owned())),
+            "tree insert: off, why"
         );
-    }
-
-    #[test]
-    fn the_manifolds_line_says_what_each_mode_does() {
-        assert!(manifolds_on_line(LeverMode::On).starts_with("manifolds: on; "));
-        assert!(manifolds_on_line(LeverMode::Check).starts_with("manifolds: check; "));
-    }
-
-    #[test]
-    fn tree_pairs_asked_off_install_nothing_and_say_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_tree_pairs(&pinned, &test_game(), LeverMode::Off),
-            Err("tree_pairs=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_tree_pairs_line_says_what_each_mode_does() {
-        assert!(tree_pairs_on_line(LeverMode::On).starts_with("tree pairs: on; "));
-        assert!(tree_pairs_on_line(LeverMode::Check).starts_with("tree pairs: check; "));
-    }
-
-    #[test]
-    fn trigger_contacts_asked_off_install_nothing_and_say_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_trigger_contacts(&pinned, &test_game(), LeverMode::Off),
-            Err("trigger_contacts=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_trigger_contacts_line_says_what_each_mode_does() {
-        assert!(trigger_contacts_on_line(LeverMode::On).starts_with("trigger contacts: on; "));
-        assert!(
-            trigger_contacts_on_line(LeverMode::Check).starts_with("trigger contacts: check; ")
-        );
-    }
-
-    #[test]
-    fn trigger_pairs_asked_off_install_nothing_and_say_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_trigger_pairs(&pinned, &test_game(), LeverMode::Off),
-            Err("trigger_pairs=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_trigger_pairs_line_says_what_each_mode_does() {
-        assert!(trigger_pairs_on_line(LeverMode::On).starts_with("trigger pairs: on; "));
-        assert!(trigger_pairs_on_line(LeverMode::Check).starts_with("trigger pairs: check; "));
-    }
-
-    #[test]
-    fn body_index_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_body_index(&pinned, &test_game(), LeverMode::Off),
-            Err("body_index=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_impulse_queue_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_impulse_queue(&pinned, &test_game(), LeverMode::Off),
-            Err("impulse_queue=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_trigger_walk_asked_off_or_without_trigger_pairs_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        let install =
-            |requested, pairs| install_trigger_walk(&pinned, &test_game(), requested, pairs);
-        assert_eq!(
-            install(LeverMode::Off, Some(LeverMode::On)),
-            Err("trigger_walk=off in retrofit.ini".to_owned())
-        );
-        for pairs in [None, Some(LeverMode::Check)] {
-            assert_eq!(
-                install(LeverMode::On, pairs),
-                Err("it needs trigger_pairs=on".to_owned())
-            );
+        for (lever, _) in LEVERS {
+            let name = lever.setting.replace('_', " ");
+            let [on, check] = [LeverMode::On, LeverMode::Check].map(|mode| lever.line(&Ok(mode)));
+            assert!(on.starts_with(&format!("{name}: on; ")), "{on}");
+            assert!(check.starts_with(&format!("{name}: check; ")), "{check}");
         }
     }
 
     #[test]
-    fn trigger_once_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
+    fn a_lever_asked_off_installs_nothing_and_says_so() {
+        let game = test_game();
+        for (lever, _) in LEVERS {
+            let installed = lever.installed(&game, LeverMode::Off, || unreachable!("it is off"));
+            let why = format!("{}=off in retrofit.ini", lever.setting);
+            assert_eq!(installed, Err(why));
+        }
+    }
+
+    #[test]
+    fn a_lever_that_went_in_gives_its_mode_and_one_that_did_not_gives_why() {
+        let game = test_game();
+        for mode in [LeverMode::On, LeverMode::Check] {
+            assert_eq!(TREE_PAIRS.installed(&game, mode, || Ok(())), Ok(mode));
+            let failed = TREE_PAIRS.installed(&game, mode, || Err("why".to_owned()));
+            assert_eq!(failed, Err("why".to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_late_load_leaves_out_every_lever_that_patches_code() {
+        let mut game = test_game();
+        game.load = LoadTime::Late;
+        let mut went_in = Vec::new();
+        for (lever, _) in LEVERS {
+            match (
+                lever.installed(&game, LeverMode::On, || Ok(())),
+                lever.patches,
+            ) {
+                (Ok(_), None) => went_in.push(lever.setting),
+                (Err(why), Some(patches)) => assert!(why.contains(patches), "{why}"),
+                (installed, _) => panic!("{}: {installed:?}", lever.setting),
+            }
+        }
         assert_eq!(
-            install_trigger_once(&pinned, &test_game(), LeverMode::Off),
-            Err("trigger_once=off in retrofit.ini".to_owned())
+            went_in,
+            ["manifolds", "trigger_pairs", "trigger_once", "row_solve"]
         );
     }
 
     #[test]
-    fn the_trigger_once_line_says_what_each_mode_does() {
-        assert!(trigger_once_on_line(LeverMode::On).starts_with("trigger once: on; "));
-        assert!(trigger_once_on_line(LeverMode::Check).starts_with("trigger once: check; "));
-    }
-
-    #[test]
-    fn the_part_cull_asked_off_installs_nothing_and_says_so() {
+    fn in_another_program_no_lever_goes_in() {
+        // The test binary is not the game, so discovery finds none of the levers' functions in it.
         let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_part_cull(&pinned, &test_game(), LeverMode::Off),
-            Err("part_cull=off in retrofit.ini".to_owned())
-        );
+        let game = test_game();
+        for (lever, put_in) in LEVERS {
+            assert_eq!(
+                put_in(&pinned, &game, LeverMode::On),
+                None,
+                "{}",
+                lever.setting
+            );
+        }
+        let missing = game.places.manifolds.as_ref().expect_err("no game here");
+        assert_eq!(found(&game.places.manifolds), Err(missing.to_string()));
     }
 
     #[test]
-    fn the_row_solve_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_row_solve(&pinned, &test_game(), LeverMode::Off),
-            Err("row_solve=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_row_solve_line_says_what_each_mode_does() {
-        assert!(row_solve_on_line(LeverMode::On).starts_with("row solve: on; "));
-        assert!(row_solve_on_line(LeverMode::Check).starts_with("row solve: check; "));
-    }
-
-    #[test]
-    fn the_buoyancy_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_buoyancy(&pinned, &test_game(), LeverMode::Off),
-            Err("buoyancy=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_buoyancy_line_says_what_each_mode_does() {
-        assert!(buoyancy_on_line(LeverMode::On).starts_with("buoyancy: on; "));
-        assert!(buoyancy_on_line(LeverMode::Check).starts_with("buoyancy: check; "));
-    }
-
-    #[test]
-    fn the_tree_insert_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_tree_insert(&pinned, &test_game(), LeverMode::Off),
-            Err("tree_insert=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_tree_insert_line_says_what_each_mode_does() {
-        assert!(tree_insert_on_line(LeverMode::On).starts_with("tree insert: on; "));
-        assert!(tree_insert_on_line(LeverMode::Check).starts_with("tree insert: check; "));
-    }
-
-    #[test]
-    fn the_sensor_keep_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_sensor_keep(&pinned, &test_game(), LeverMode::Off),
-            Err("sensor_keep=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_sensor_keep_line_says_what_each_mode_does() {
-        assert!(sensor_keep_on_line(LeverMode::On).starts_with("sensor keep: on; "));
-        assert!(sensor_keep_on_line(LeverMode::Check).starts_with("sensor keep: check; "));
-    }
-
-    #[test]
-    fn the_lift_aim_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_lift_aim(&pinned, &test_game(), LeverMode::Off),
-            Err("lift_aim=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_lift_aim_line_says_what_each_mode_does() {
-        assert!(lift_aim_on_line(LeverMode::On).starts_with("lift aim: on; "));
-        assert!(lift_aim_on_line(LeverMode::Check).starts_with("lift aim: check; "));
-    }
-
-    #[test]
-    fn the_lift_place_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_lift_place(&pinned, &test_game(), LeverMode::Off),
-            Err("lift_place=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_lift_place_line_says_what_each_mode_does() {
-        assert!(lift_place_on_line(LeverMode::On).starts_with("lift place: on; "));
-        assert!(lift_place_on_line(LeverMode::Check).starts_with("lift place: check; "));
-    }
-
-    #[test]
-    fn the_ignored_touch_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_ignored_touch(&pinned, &test_game(), LeverMode::Off),
-            Err("ignored_touch=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_ignored_touch_line_says_what_each_mode_does() {
-        assert!(ignored_touch_on_line(LeverMode::On).starts_with("ignored touch: on; "));
-        assert!(ignored_touch_on_line(LeverMode::Check).starts_with("ignored touch: check; "));
-    }
-
-    #[test]
-    fn the_cell_search_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_cell_search(&pinned, &test_game(), LeverMode::Off),
-            Err("cell_search=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_cell_search_line_says_what_each_mode_does() {
-        assert!(cell_search_on_line(LeverMode::On).starts_with("cell search: on; "));
-        assert!(cell_search_on_line(LeverMode::Check).starts_with("cell search: check; "));
-    }
-
-    #[test]
-    fn the_thruster_ray_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_thruster_ray(&pinned, &test_game(), LeverMode::Off),
-            Err("thruster_ray=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_thruster_ray_line_says_what_each_mode_does() {
-        assert!(thruster_ray_on_line(LeverMode::On).starts_with("thruster ray: on; "));
-        assert!(thruster_ray_on_line(LeverMode::Check).starts_with("thruster ray: check; "));
-    }
-
-    #[test]
-    fn the_texture_mark_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_texture_mark(&pinned, &test_game(), LeverMode::Off),
-            Err("texture_mark=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_texture_mark_line_says_what_each_mode_does() {
-        assert!(texture_mark_on_line(LeverMode::On).starts_with("texture mark: on; "));
-        assert!(texture_mark_on_line(LeverMode::Check).starts_with("texture mark: check; "));
-    }
-
-    #[test]
-    fn the_light_place_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_light_place(&pinned, &test_game(), LeverMode::Off),
-            Err("light_place=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_light_place_line_says_what_each_mode_does() {
-        assert!(light_place_on_line(LeverMode::On).starts_with("light place: on; "));
-        assert!(light_place_on_line(LeverMode::Check).starts_with("light place: check; "));
-    }
-
-    #[test]
-    fn the_weld_aim_asked_off_installs_nothing_and_says_so() {
-        let pinned = crate::module::pin_self().expect("the test binary pins itself");
-        assert_eq!(
-            install_weld_aim(&pinned, &test_game(), LeverMode::Off),
-            Err("weld_aim=off in retrofit.ini".to_owned())
-        );
-    }
-
-    #[test]
-    fn the_weld_aim_line_says_what_each_mode_does() {
-        assert!(weld_aim_on_line(LeverMode::On).starts_with("weld aim: on; "));
-        assert!(weld_aim_on_line(LeverMode::Check).starts_with("weld aim: check; "));
-    }
-
-    #[test]
-    fn the_part_cull_line_says_what_each_mode_does() {
-        assert!(part_cull_on_line(LeverMode::On).starts_with("part cull: on; "));
-        assert!(part_cull_on_line(LeverMode::Check).starts_with("part cull: check; "));
-    }
-
-    #[test]
-    fn the_trigger_walk_line_says_what_each_mode_does() {
-        assert!(trigger_walk_on_line(LeverMode::On).starts_with("trigger walk: on; "));
-        assert!(trigger_walk_on_line(LeverMode::Check).starts_with("trigger walk: check; "));
-    }
-
-    #[test]
-    fn the_impulse_queue_line_says_what_each_mode_does() {
-        assert!(impulse_queue_on_line(LeverMode::On).starts_with("impulse queue: on; "));
-        assert!(impulse_queue_on_line(LeverMode::Check).starts_with("impulse queue: check; "));
-    }
-
-    #[test]
-    fn the_body_index_line_says_what_each_mode_does() {
-        assert!(body_index_on_line(LeverMode::On).starts_with("body index: on; "));
-        assert!(body_index_on_line(LeverMode::Check).starts_with("body index: check; "));
+    fn the_trigger_walk_goes_in_only_beside_trigger_pairs_that_are_on() {
+        assert_eq!(needs_kept_points(Some(LeverMode::On)), Ok(()));
+        for pairs in [None, Some(LeverMode::Check)] {
+            assert_eq!(
+                needs_kept_points(pairs),
+                Err("it needs trigger_pairs=on".to_owned())
+            );
+        }
     }
 }

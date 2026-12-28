@@ -86,6 +86,22 @@ unsafe extern "C-unwind" fn add(
     }
 }
 
+/// A faulty game that puts a part at the front of the list, even one that is already there.
+unsafe extern "C-unwind" fn add_first(
+    grid: *mut Grid,
+    _: *const Square,
+    part: *const Entry,
+    _: *const c_void,
+) {
+    // SAFETY: as in the functions above.
+    unsafe {
+        let world = grid.cast::<World>();
+        let list = &mut (*world).list;
+        list.insert(0, *part);
+        (*(*world).node).parts = ends(list);
+    }
+}
+
 const GAME: Game = Game {
     add,
     hash,
@@ -111,6 +127,16 @@ fn one_by_one(entries: &[Entry], part: Entry) -> bool {
 /// Adds a part and returns the list, how many times the square was marked and the game's function ran, and the counters
 /// (searches, entries, equal, differed).
 fn enter_in(
+    list: &[Entry],
+    square: Square,
+    part: Entry,
+    mode: LeverMode,
+) -> (Vec<Entry>, [u32; 2], [u64; 4]) {
+    enter_by(&GAME, list, square, part, mode)
+}
+
+fn enter_by(
+    game: &Game,
     list: &[Entry],
     square: Square,
     part: Entry,
@@ -147,7 +173,7 @@ fn enter_in(
     // SAFETY: a test world that lives on this frame, and functions that expect one.
     unsafe {
         enter(
-            &GAME,
+            game,
             mode,
             &counters,
             (world_at.cast(), &square, &part, world_at.cast()),
@@ -230,5 +256,18 @@ fn check_mode_lets_the_game_enter_the_part_and_compares() {
     for (part, len) in [(entry(1, 6), 3), (entry(1, 2), 2)] {
         let (after, noted, counted) = enter_in(&list, SQUARE, part, LeverMode::Check);
         assert_eq!((after.len(), noted[1], counted), (len, 1, [1, 2, 1, 0]));
+    }
+}
+
+#[test]
+fn check_mode_counts_a_part_entered_elsewhere_or_twice() {
+    let game = Game {
+        add: add_first,
+        ..GAME
+    };
+    let list = [entry(1, 1), entry(1, 2)];
+    for part in [entry(1, 6), entry(1, 2)] {
+        let (after, _, counted) = enter_by(&game, &list, SQUARE, part, LeverMode::Check);
+        assert_eq!((after.len(), counted), (3, [1, 2, 0, 1]));
     }
 }

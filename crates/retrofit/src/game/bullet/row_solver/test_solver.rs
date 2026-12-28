@@ -94,4 +94,9 @@ impl RowSolver {
     pub fn residual(&self) -> f32 {
         self.residual
     }
+
+    /// Adds `more` to the solver's body count. A negative number leaves rows naming bodies past the end.
+    pub fn count_bodies(&mut self, more: i32) {
+        self.bodies.size += more;
+    }
 }

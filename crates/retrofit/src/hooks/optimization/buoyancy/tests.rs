@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::game::buoyancy::{BodyTable, Ghost, RigidPlace, ShapeTable, Water};
+use crate::game::bullet::shape::{BOX, CollisionShape, ShapeTable};
+use crate::game::bullet::sweep::SweptObject;
+use crate::game::buoyancy::{BodyTable, RigidPlace, Water};
 
 /// One call that reached the model of the game, with its floats as bits.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,7 +31,7 @@ struct Creation {
     rigid_at: *const Rigid,
     _rigid: Box<Rigid>,
     _place: Box<RigidPlace>,
-    _parts: Vec<Part>,
+    parts: Vec<Part>,
     _pointers: Vec<PartPointer>,
 }
 
@@ -139,7 +141,7 @@ unsafe extern "C-unwind" fn model_flags(part: *const Part, flags: *const u8) {
 }
 
 unsafe extern "C-unwind" fn model_bounds(
-    _: *const *const ShapeTable,
+    _: *const CollisionShape,
     at: *const Aligned<Matrix>,
     least: *mut Aligned<[f32; 4]>,
     most: *mut Aligned<[f32; 4]>,
@@ -201,14 +203,38 @@ unsafe fn the_games_parts(game: &Game, kept: &Kept, creation: &Creation) {
             scene
         };
         scene.listened = model.listener != 0;
-        each(&scene, &mut Shapes::default(), |act| {
-            if let Some(flags) = act.flags {
-                flagged(game, kept, act.part, &raw const flags);
+        // Part by part, the flags before the push, as in the game's loop. The push is computed with the lever's own
+        // code, which the tests of `push` and the proof against the game's functions cover.
+        for pointer in scene.parts {
+            let part = &*pointer.part;
+            let Some(shape) = part.shape.as_ref() else {
+                continue;
+            };
+            let place = push::place(&part.place, &shape.centre);
+            let stuff = *Shapes::default().of(shape, scene.pool.dense, scene.densities);
+            let push = push::push(
+                &scene.motion,
+                &place,
+                &stuff,
+                scene.pool.surface,
+                scene.fixed,
+            );
+            let [x, y, z] = push.force;
+            if x * x + y * y + z * z < f32::EPSILON * f32::EPSILON {
+                continue;
             }
-            let mut impulse = act.impulse;
-            impulse.force.0[2] += setup().off_by;
+            if scene.listened && push.depth >= f32::EPSILON && part.flags & 2 != 0 {
+                flagged(game, kept, part, &(part.flags & !2));
+            }
+            let impulse = Impulse {
+                body: scene.body,
+                force: Aligned([x, y, z + setup().off_by, 0.0]),
+                arm: Aligned([push.arm[0], push.arm[1], push.arm[2], 0.0]),
+                place,
+                flag: 1,
+            };
             queued(game, kept, scene.queue, &raw const impulse);
-        });
+        }
     }
 }
 
@@ -280,7 +306,7 @@ fn made(id: i32, parts: i32, table: &'static BodyTable, shapes: &[Shape; 2]) -> 
         body,
         _rigid: rigid,
         _place: place,
-        _parts: parts,
+        parts,
         _pointers: pointers,
     }
 }
@@ -309,8 +335,11 @@ fn run(mode: LeverMode, counters: &BuoyancyCounters, change: impl FnOnce(&mut Se
             .all(|of| ptr::eq(&raw const *of.body, of.body_at))
     );
     let table = ShapeTable::of(model_bounds);
-    let shape = &raw const table;
-    let mut ghost: Box<Ghost> = Box::new(zeroed());
+    let shape = CollisionShape {
+        table: &raw const table,
+        kind: BOX,
+    };
+    let mut ghost: Box<SweptObject> = Box::new(zeroed());
     ghost.transform[3] = [0.0, 0.0, 1.5, 1.0];
     ghost.shape = &raw const shape;
     let mut water: Box<Water> = Box::new(zeroed());
@@ -333,7 +362,19 @@ fn run(mode: LeverMode, counters: &BuoyancyCounters, change: impl FnOnce(&mut Se
     // SAFETY: the model ignores both numbers.
     unsafe { go_through(&game(), mode, counters, 0, 0) };
     SETUP.set(None);
-    DONE.take()
+    let mut done = DONE.take();
+    // Each run allocates its own parts, so a part is identified by its index among all of them.
+    let parts: Vec<usize> = creations
+        .iter()
+        .flat_map(|creation| &creation.parts)
+        .map(|part| ptr::from_ref(part) as usize)
+        .collect();
+    for done in &mut done {
+        if let Done::Flags(part, _) = done {
+            *part = parts.iter().position(|at| at == part).expect("a part");
+        }
+    }
+    done
 }
 
 #[test]
@@ -351,20 +392,10 @@ fn ours_does_what_the_game_s_loop_does_in_the_same_order() {
     );
     assert_eq!(counters.parts.get(), 0);
     let ours = run(LeverMode::On, &counters, |_| ());
-    assert_eq!(strip(&ours), strip(&game));
+    assert_eq!(ours, game);
     assert_eq!((counters.parts.get(), counters.left.get()), (111, 0));
     let held = run(LeverMode::On, &counters, |setup| setup.moment = 8);
     assert!(matches!(held.last(), Some(Done::Queued(0x12f0, _))));
-}
-
-// Each run has parts of its own, so their addresses differ.
-fn strip(of: &[Done]) -> Vec<Done> {
-    of.iter()
-        .map(|done| match done {
-            Done::Flags(_, flags) => Done::Flags(0, *flags),
-            queued => queued.clone(),
-        })
-        .collect()
 }
 
 #[test]
@@ -402,7 +433,7 @@ fn check_mode_leaves_the_loop_to_the_game_and_counts_its_pushes() {
     let counters = BuoyancyCounters::new();
     let game = run(LeverMode::Off, &counters, |_| ());
     let checked = run(LeverMode::Check, &counters, |_| ());
-    assert_eq!(strip(&checked), strip(&game));
+    assert_eq!(checked, game);
     let queued = game
         .iter()
         .filter(|done| matches!(done, Done::Queued(..)))
@@ -445,6 +476,23 @@ fn a_push_that_is_not_ours_or_does_not_come_is_a_difference() {
     assert_eq!(checked.take_counts(), (2, 4));
     // A body left to the game is not compared.
     checked.queued(5, &impulse(1.0));
+    assert_eq!(checked.take_counts(), (0, 0));
+}
+
+#[test]
+fn flags_changed_with_no_push_after_them_are_a_difference() {
+    let mut checked = Checked::new();
+    checked.body_starts(5);
+    checked.flagged(ptr::null(), 1);
+    checked.flagged(ptr::null(), 1);
+    assert_eq!(checked.take_counts(), (0, 1));
+    checked.body_ends();
+    assert_eq!(checked.take_counts(), (0, 1));
+    // Flag changes in a body left to the game do not count.
+    checked.flagged(ptr::null(), 1);
+    checked.body_ends();
+    checked.body_starts(5);
+    checked.body_ends();
     assert_eq!(checked.take_counts(), (0, 0));
 }
 

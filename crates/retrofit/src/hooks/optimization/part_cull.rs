@@ -72,16 +72,17 @@ pub unsafe fn install(
         }
     };
     HOOK.set(hook).map_err(|_| InstallError::AlreadyInstalled)?;
-    let detours: [(usize, usize, TaskFn); 2] = [
-        (wide_load, wide, wide_detour),
-        (narrow_load, narrow, narrow_detour),
+    let load = |site: usize, expected, detour: TaskFn| lea::Load {
+        site: site as *mut u8,
+        expected,
+        target: detour as usize,
+    };
+    let loads = [
+        load(wide_load, wide, wide_detour),
+        load(narrow_load, narrow, narrow_detour),
     ];
-    for (load, function, detour) in detours {
-        // SAFETY: the caller's contract. The scheduler calls the address with the task, as it would the game's.
-        unsafe { lea::retarget(load as *mut u8, function, detour as usize) }
-            .map_err(InstallError::at("the cull's task"))?;
-    }
-    Ok(())
+    // SAFETY: the caller's contract. The scheduler calls the detours as it would the game's functions, with the task.
+    unsafe { lea::retarget_all(&loads) }.map_err(InstallError::at("the cull's two tasks"))
 }
 
 fn hook() -> &'static Hook {
@@ -151,12 +152,15 @@ unsafe fn run<G: Group>(
         // SAFETY: the caller's contract.
         unsafe { game(task) };
         let mut ours = Vec::new();
-        // SAFETY: as above; the game's function changes the list alone, and nobody else appends to it.
-        let same = unsafe {
+        // SAFETY: as above. The game's function changes only the list, and nobody else appends to it.
+        let games = unsafe {
             cull::<G>(job, &mut tested, |parts| ours.extend_from_slice(parts));
-            ours == found.since(before)
+            found.since(before)
         };
         seen = ours.len() as u64;
+        // The game counts the parts that did not fit in the list but does not store them.
+        ours.truncate(found.room.saturating_sub(before) as usize);
+        let same = ours == games;
         if same {
             counters.equal.bump();
         } else {

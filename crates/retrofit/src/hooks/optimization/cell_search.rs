@@ -208,9 +208,20 @@ unsafe fn enter(
     counters.entries.add(before as u64);
     if mode == LeverMode::Check {
         by_game();
-        // SAFETY: as above: a node stays where it is while the map holds it.
-        let grew = unsafe { entries(parts) }.len() != before;
-        if grew == there {
+        // SAFETY: as above: a node does not move while it is in the map.
+        let after = unsafe { entries(parts) };
+        // SAFETY: the game's own argument.
+        let part = unsafe { part.read_unaligned() };
+        let entered = after.len() == before + 1
+            && after
+                .last()
+                .is_some_and(|last| (last ^ part) & COMPARED == 0);
+        let same = if there {
+            after.len() == before
+        } else {
+            entered
+        };
+        if !same {
             counters.differed.bump();
         } else {
             counters.equal.bump();
