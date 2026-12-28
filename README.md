@@ -171,7 +171,6 @@ to match the recording.
 - Nothing Mod and Comeone (_uchstalker_) found that calling `luaopen_jit` on every new Lua state turns the JIT on,
   and SM-EnableJIT made it a mod. Retrofit does the same in its own code.
 - [SM-DLL-Injector](https://github.com/QuestionableM/SM-DLL-Injector) by QuestionableM loads DLL mods into the game.
-- Kop4eny wrote the speed-ups for big creations that came with 1.1.0.
 - FastPhysics by drake1ch showed that the game's solver can be replaced safely. Retrofit's solver and code are its own.
 
 Thanks to Evge_шик ([YouTube](https://www.youtube.com/@ugashennniy)) for help with Retrofit's video.
